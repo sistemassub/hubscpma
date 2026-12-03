@@ -178,11 +178,24 @@ let lastEmail = 'ana.souza@scpma.local';
   await page.getByRole('button', { name: /Novo evento/ }).click(); await page.waitForTimeout(400);
   await page.fill('input[placeholder="Ex.: Curso de Planejamento"]', 'Teste de criação');
   await page.fill('input[placeholder="Sala, link ou endereço"]', 'Sala 9');
+  await page.mouse.click(60, 450); await page.waitForTimeout(300);
+  console.log('clique fora não fecha o formulário:', await page.getByRole('button', { name: /Criar evento/ }).count() === 1, '| texto mantido:', await page.inputValue('input[placeholder="Ex.: Curso de Planejamento"]') === 'Teste de criação');
   await shot('08-novo-evento');
   await page.getByRole('button', { name: /Criar evento/ }).click(); await page.waitForTimeout(1200);
   const ins = writes.find(w => w[0] === 'POST' && w[1].startsWith('eventos'));
   console.log('insert evento:', JSON.stringify(ins && ins[3]));
   await shot('09-apos-criar');
+  // férias: sem "Participantes"; o participante é o servidor do campo Servidor(a)
+  await page.getByRole('button', { name: /Novo evento/ }).click(); await page.waitForTimeout(400);
+  await page.locator('label:has-text("Categoria") select').selectOption('ferias'); await page.waitForTimeout(300);
+  console.log('férias sem campo Participantes:', await page.locator('label:has-text("Participantes") select').count() === 0, '| rótulo:', await page.getByText('Servidor(a)', { exact: true }).count());
+  await page.fill('input[placeholder="Ex.: Curso de Planejamento"]', 'Férias — Carlos Eduardo Rocha');
+  await page.locator('input[list="hub-servidores"]').fill('Carlos Eduardo Rocha'); await page.waitForTimeout(200);
+  console.log('participante automático:', await page.getByText(/Participante: Carlos Eduardo Rocha/).count());
+  const antes = writes.length;
+  await page.getByRole('button', { name: /Criar evento/ }).click(); await page.waitForTimeout(1200);
+  const novos = writes.slice(antes);
+  console.log('férias gravada:', JSON.stringify(novos.filter(w => w[1].startsWith('eventos') && w[0] === 'POST').map(w => [w[3][0] ? w[3][0].categoria : w[3].categoria, w[3][0] ? w[3][0].publico_tipo : w[3].publico_tipo])), '| participante:', JSON.stringify(novos.filter(w => w[1].startsWith('evento_convidados') && w[0] === 'POST').map(w => w[3])));
   // usuários e perfil
   await page.evaluate(() => {});
   await page.locator('aside').first().hover(); await page.getByText('Usuários', { exact: true }).first().click(); await page.waitForTimeout(400); await shot('10-usuarios');

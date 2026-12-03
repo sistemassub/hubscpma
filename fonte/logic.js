@@ -715,10 +715,19 @@ class Component extends DCLogic {
     try { const { data, error } = await this.sb().from('evento_convidados').select('nome_usuario').eq('evento_id', id); if (error) throw error; this.setState(st => ({ convEv: { ...st.convEv, [id]: (data || []).map(r => r.nome_usuario) } })); }
     catch (e) { console.warn('[Hub] Erro ao carregar participantes:', errMsg(e)); }
   }
+  // Férias/licença: a pessoa é a do campo Responsável (ou do título "Férias — Nome")
+  pessoaFerias(fm) { const nome = String(fm.resp || '').trim() || personFromTitle(fm.title || '');
+    const u = nome && (this.state.users || []).find(x => sameName(x.nome, nome) || (x.nomeOrg && sameName(x.nomeOrg, nome)));
+    return { nome, usuario: u ? u.usuario : '', nomeCad: u ? u.nome : '' }; }
   async saveEvent(keepOpen) {
-    const s = this.state, fm = s.f || this.blank();
+    const s = this.state; let fm = s.f || this.blank();
     if (!fm.title.trim()) return this.setState({ err: true });
     if (s.saving) return;
+    if (fm.cat === 'ferias') {
+      const pf = this.pessoaFerias(fm);
+      if (pf.usuario) fm = { ...fm, part: 'lista', convidados: [pf.usuario] };
+      else if (!s.editId) return this.notify(pf.nome ? 'Não encontrei "' + pf.nome + '" entre os servidores do Hub. Escolha o nome na lista do campo Servidor(a).' : 'Informe o servidor(a) que vai sair de férias.', true);
+    }
     if (fm.part === 'lista' && !(fm.convidados || []).length) return this.notify('Escolha ao menos uma pessoa em Participantes.', true);
     const editing = s.editId, prev = editing ? s.events.find(x => x.id === editing) : null, c = this.cu();
     if (!this.canEdit({ unit: fm.unit })) return this.notify('Você não pode criar ou editar eventos da unidade ' + UNITS[fm.unit][0] + '.', true);
@@ -1806,7 +1815,12 @@ class Component extends DCLogic {
       railIn: () => this.setState({ rail: true }), railOut: () => this.setState({ rail: false }), railToggle: () => this.setState({ rail: !s.rail }), railOpenS: s.rail ? '1' : '0',
       q: s.q, onSearch: e => this.setState({ q: e.target.value, view: 'pessoas', pTab: 'diretorio' }),
       goCal: goView('agenda', { agTab: 'cal' }), goFerias: goView('ferias'), goPerfil: goView('perfil'), goOrg: goView('pessoas', { pTab: 'org' }), perfilRing: view === 'perfil' ? '#fff' : 'transparent',
-      modal: s.modal, f: fm, setF, openNew: open(), openNewOnDay: open(s.day), openFerias: open(TODAY, 'ferias'), saving: s.saving, partLista: fm.part === 'lista', pick: (() => {
+      modal: s.modal, f: fm, setF, openNew: open(), openNewOnDay: open(s.day), openFerias: open(TODAY, 'ferias'), saving: s.saving, partLista: fm.part === 'lista' && fm.cat !== 'ferias',
+      isFerForm: fm.cat === 'ferias', notFerForm: fm.cat !== 'ferias', respLabel: fm.cat === 'ferias' ? 'Servidor(a)' : 'Responsável',
+      ferPart: (() => { if (fm.cat !== 'ferias') return {}; const pf = this.pessoaFerias(fm);
+        return pf.usuario ? { ok: true, txt: 'Participante: ' + pf.nomeCad + ' (definido automaticamente pelo campo Servidor(a))', bg: '#eaf6ee', fg: '#146c35' }
+          : { ok: false, txt: pf.nome ? 'Não encontrei "' + pf.nome + '" entre os servidores — escolha o nome na lista do campo Servidor(a).' : 'Informe o servidor(a) no campo Servidor(a); ele(a) será o participante.', bg: '#fdf1c4', fg: '#7a5d00' }; })(),
+      servidoresLista: (s.users || []).map(u => ({ n: u.nome })).sort((a, b) => a.n.localeCompare(b.n, 'pt')), pick: (() => {
         const sel = fm.convidados || [], q = normName(fm.pq || ''), byU = u => s.users.find(x => x.usuario === u);
         const tog = u => () => this.setState(st => { const cur = (st.f && st.f.convidados) || []; return { f: { ...st.f, convidados: cur.includes(u) ? cur.filter(x => x !== u) : cur.concat(u) } }; });
         const list = s.users.filter(x => !q || normName(x.nome + ' ' + x.usuario + ' ' + x.acesso).includes(q)).map(x => { const on = sel.includes(x.usuario); return { u: x.usuario, nome: x.nome, info: x.acesso, toggle: tog(x.usuario), bg: on ? '#eaf6ee' : '#fff', icon: 'ph-fill ' + (on ? 'ph-check-square' : 'ph-square'), ic: on ? '#1f9d4c' : '#c4ccc8' }; });

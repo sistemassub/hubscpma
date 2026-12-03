@@ -1073,7 +1073,7 @@
   </main>
 
   <sc-if value="{{ modal }}" hint-placeholder-val="{{ false }}">
-    <div sc-camel-on-click="{{ closeNew }}" style="position:fixed;inset:0;background:#0b2b5566;display:flex;justify-content:flex-end;z-index:50">
+    <div style="position:fixed;inset:0;background:#0b2b5566;display:flex;justify-content:flex-end;z-index:50">
       <div class="hub-fab" style="display:flex;flex-direction:column;gap:10px;padding:20px 12px">
         <button sc-camel-on-click="{{ create }}" title="Salvar" style="width:46px;height:46px;border:0;border-radius:50%;background:#1f9d4c;color:#fff;font-size:20px;box-shadow:0 6px 18px #0b2b5533"><i class="ph-bold ph-check"></i></button>
         <button sc-camel-on-click="{{ closeNew }}" title="Fechar" style="width:46px;height:46px;border:0;border-radius:50%;background:#0b3d7a;color:#fff;font-size:20px;box-shadow:0 6px 18px #0b2b5533"><i class="ph-bold ph-x"></i></button>
@@ -1093,7 +1093,10 @@
               <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500">Unidade responsável<sc-raw-select value="{{ f.unit }}" sc-camel-on-change="{{ setF.unit }}" style="padding:11px 14px;border:1px solid #e4e8e6;border-radius:12px;font-size:14px;background:#fff"><sc-for list="{{ unitOpts }}" as="o" hint-placeholder-count="7"><option value="{{ o.id }}">{{ o.name }}</option></sc-for></sc-raw-select></label>
               <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500">Categoria<sc-raw-select value="{{ f.cat }}" sc-camel-on-change="{{ setF.cat }}" style="padding:11px 14px;border:1px solid #e4e8e6;border-radius:12px;font-size:14px;background:#fff"><sc-for list="{{ catOpts }}" as="o" hint-placeholder-count="8"><option value="{{ o.id }}">{{ o.name }}</option></sc-for></sc-raw-select></label>
             </div>
+            <sc-if value="{{ notFerForm }}" hint-placeholder-val="{{ true }}">
             <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500">Participantes<sc-raw-select value="{{ f.part }}" sc-camel-on-change="{{ setF.part }}" style="padding:11px 14px;border:1px solid #e4e8e6;border-radius:12px;font-size:14px;background:#fff"><option value="unidade">Minha unidade (grupo)</option><option value="todas">Todas as unidades</option><option value="lista">Escolher pessoas</option></sc-raw-select></label>
+            </sc-if>
+            <sc-if value="{{ isFerForm }}" hint-placeholder-val="{{ false }}"><span style="font-size:13px;border-radius:12px;padding:10px 12px;background:{{ ferPart.bg }};color:{{ ferPart.fg }};display:flex;gap:8px;align-items:center"><i class="ph-duotone ph-user-circle" style="font-size:18px"></i>{{ ferPart.txt }}</span></sc-if>
             <sc-if value="{{ partLista }}" hint-placeholder-val="{{ false }}">
               <div style="border:1px solid #e4e8e6;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span style="font-size:13px;font-weight:600">{{ pick.count }}</span><span style="display:flex;gap:10px"><button sc-camel-on-click="{{ pick.all }}" style="border:0;background:transparent;color:#0b4f9c;font-size:12px;font-weight:600;padding:0">Marcar todos da busca</button><button sc-camel-on-click="{{ pick.clear }}" style="border:0;background:transparent;color:#b42318;font-size:12px;font-weight:600;padding:0">Limpar</button></span></div>
@@ -1119,7 +1122,7 @@
           <div style="display:flex;flex-direction:column;gap:14px">
             <div style="display:flex;gap:12px;align-items:center"><span style="width:30px;height:30px;border-radius:10px;background:#fdf1c4;color:#7a5d00;display:grid;place-items:center;font-size:12px;font-weight:600">03</span><span style="font-size:16px;font-weight:600">Detalhes</span></div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-              <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500">Responsável<input value="{{ f.resp }}" sc-camel-on-input="{{ setF.resp }}" style="padding:11px 14px;border:1px solid #e4e8e6;border-radius:12px;font-size:14px;background:#fff"></label>
+              <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500">{{ respLabel }}<input list="hub-servidores" value="{{ f.resp }}" sc-camel-on-input="{{ setF.resp }}" style="padding:11px 14px;border:1px solid #e4e8e6;border-radius:12px;font-size:14px;background:#fff"><datalist id="hub-servidores"><sc-for list="{{ servidoresLista }}" as="x" hint-placeholder-count="0"><option value="{{ x.n }}"></option></sc-for></datalist></label>
               <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500">Local<input value="{{ f.loc }}" sc-camel-on-input="{{ setF.loc }}" placeholder="Sala, link ou endereço" style="padding:11px 14px;border:1px solid #e4e8e6;border-radius:12px;font-size:14px;background:#fff"></label>
               <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500">Prioridade<sc-raw-select value="{{ f.prio }}" sc-camel-on-change="{{ setF.prio }}" style="padding:11px 14px;border:1px solid #e4e8e6;border-radius:12px;font-size:14px;background:#fff"><option value="alta">Alta</option><option value="media">Média</option><option value="baixa">Baixa</option></sc-raw-select></label>
               <div style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500">Status
