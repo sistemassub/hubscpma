@@ -227,6 +227,10 @@ const squeeze = s => String(s || '').toLowerCase().replace(/(.)\1+/g, '$1');
 const orgFor = (usuario, nome) => { const u = String(usuario || '').toLowerCase(), pre = o => o[4] ? o[4].split('@')[0].toLowerCase() : '';
   return ORG.find(o => pre(o) === u) || ORG.find(o => pre(o) && squeeze(pre(o)) === squeeze(u)) || (nome ? ORG.find(o => sameName(o[3], nome)) : null) || null; };
 // Só endereços http(s) vão para o banco (blob:/data: valem apenas neste navegador)
+// Fotos de perfil ficam em pasta privada: o banco guarda o endereço e a tela troca por um link assinado (só com login)
+const FOTO_MARCA = '/storage/v1/object/public/fotos-perfil/', FOTO_SIG = {};
+const fotoCaminho = u => { const i = String(u || '').indexOf(FOTO_MARCA); return i < 0 ? '' : decodeURIComponent(String(u).slice(i + FOTO_MARCA.length).split('?')[0]); };
+const fotoVer = u => { const p = fotoCaminho(u); return p ? (FOTO_SIG[p] || '') : (u || ''); };
 const storableUrl = u => /^https?:/i.test(u || '') ? u : '';
 const errMsg = e => String((e && (e.message || e.details || e.error_description)) || e || 'erro desconhecido').slice(0, 160);
 
@@ -482,7 +486,7 @@ class Component extends DCLogic {
       this.setState({ orgContactsAt: Date.now() });
     } catch (e) { console.warn('[Hub] Erro ao carregar contatos do organograma:', errMsg(e)); }
   }
-  clearOrgContacts() { ORG.length = 0; Object.keys(SUBSTITUI).forEach(k => delete SUBSTITUI[k]); SUBST_IDS.clear(); } // ao sair, nada do organograma fica na memória
+  clearOrgContacts() { Object.keys(FOTO_SIG).forEach(k => delete FOTO_SIG[k]); ORG.length = 0; Object.keys(SUBSTITUI).forEach(k => delete SUBSTITUI[k]); SUBST_IDS.clear(); } // ao sair, nada do organograma fica na memória
   enter(sv) {
     this.setState({ me: sv, logged: true, view: 'inicio', lp: '', lp2: '', lstep: 'login', lmsg: '', busy: false, uSel: this.cu(sv).unit });
     this.postLogin(sv);
@@ -610,7 +614,7 @@ class Component extends DCLogic {
       if (!data) return;
       const pick = (v, d) => (v != null && v !== '') ? v : d;
       this.setState({ prof: { cargo: pick(data.cargo, prof.cargo), tel: pick(data.telefone, prof.tel), bday: pick(data.data_nascimento, prof.bday), mat: pick(data.matricula, ''), pc: pick(data.nome_computador, ''), arm: pick(data.armario, ''), cpf: pick(data.cpf, ''), foto: pick(data.foto_url, prof.foto) },
-        profSaved: data.atualizado_em ? 'Última atualização: ' + new Date(data.atualizado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '' });
+        profSaved: (this.assinarFotos([data.foto_url]), data.atualizado_em) ? 'Última atualização: ' + new Date(data.atualizado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '' });
     } catch (e) { console.warn('[Hub] Erro ao carregar perfil:', errMsg(e)); }
   }
   async saveProfile(extra) {
@@ -635,15 +639,37 @@ class Component extends DCLogic {
       if (error) throw error;
       const { data: pub } = this.sb().storage.from('fotos-perfil').getPublicUrl(path);
       const url = pub && pub.publicUrl ? pub.publicUrl + '?t=' + Date.now() : '';
-      if (url) { this.setState(st => ({ prof: { ...st.prof, foto: url } })); await this.saveProfile({ foto_url: url }); this.notify('Foto atualizada.'); }
+      if (url) { delete FOTO_SIG[path]; await this.assinarFotos([url]); this.setState(st => ({ prof: { ...st.prof, foto: url } })); await this.saveProfile({ foto_url: url }); this.notify('Foto atualizada.'); }
     } catch (e) { console.warn('[Hub] Upload de foto falhou:', e); this.notify('Não foi possível enviar a foto: ' + errMsg(e), true); }
+  }
+  async baixarBackup() {
+    if (this.state.bkBusy) return;
+    this.setState({ bkBusy: true });
+    try {
+      const { data, error } = await this.sb().rpc('agenda_admin_backup'); if (error) throw error;
+      const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'backup-hub-scpma-' + new Date().toISOString().slice(0, 10) + '.json';
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      this.notify('Backup baixado. Guarde o arquivo em local seguro: ele contém dados pessoais.');
+    } catch (e) { console.warn('[Hub] Erro no backup:', e); this.notify('Não foi possível gerar o backup: ' + errMsg(e), true); }
+    this.setState({ bkBusy: false });
+  }
+  async assinarFotos(urls) {
+    const faltam = [...new Set((urls || []).map(fotoCaminho).filter(p => p && !FOTO_SIG[p]))];
+    if (!faltam.length) return;
+    try {
+      const { data, error } = await this.sb().storage.from('fotos-perfil').createSignedUrls(faltam, 21600);
+      if (error) throw error;
+      (data || []).forEach(r => { if (r.signedUrl && r.path) FOTO_SIG[r.path] = r.signedUrl; });
+      this.setState({ fotosV: Date.now() });
+    } catch (e) { console.warn('[Hub] Erro ao carregar fotos:', errMsg(e)); }
   }
   async loadPublicProfiles() {
     try {
       const { data, error } = await this.sb().from('perfis_publicos').select('*');
       if (error) throw error;
       const map = {}, byUser = {}; (data || []).forEach(r => { const row = { ...r, data_nascimento: r.data_nascimento || r.aniversario || '' }; if (r.nome_completo) map[normName(r.nome_completo)] = row; if (r.nome_usuario) byUser[String(r.nome_usuario).toLowerCase()] = row; });
-      this.setState({ publicProfiles: map, publicByUser: byUser });
+      this.setState({ publicProfiles: map, publicByUser: byUser }); this.assinarFotos((data || []).map(r => r.foto_url));
     } catch (e) { console.warn('[Hub] Erro ao carregar perfis públicos:', errMsg(e)); }
   }
   publicProfileFor(name) {
@@ -1159,7 +1185,7 @@ class Component extends DCLogic {
     const c = this.cu(); if (!c || !c.admin) return;
     const o = orgFor(u.usuario, u.nome), pub = this.state.publicByUser[u.usuario.toLowerCase()] || {};
     const base = { nome: u.nome, cargo: o ? o[2] : '', tel: o ? o[5] : '', email: o ? o[4] : '', bday: o ? o[7] : '', cpf: '', mat: '', pc: '', arm: '' };
-    const foto0 = pub.foto_url || (o ? o[6] : '') || '';
+    const foto0 = pub.foto_url || (o ? o[6] : '') || ''; this.assinarFotos([foto0]);
     this.setState({ uEdit: { usuario: u.usuario, nome: u.nome, acesso: u.acesso, loading: true, hasAccount: false, id: null, f: base, foto: foto0, pat: { tem: false, num: '' }, saving: false, uploading: false } });
     try {
       if (!this._contas) { const { data, error } = await this.sb().rpc('agenda_admin_contas'); if (error) throw error; this._contas = {}; (data || []).forEach(r => { this._contas[String(r.nome_usuario).toLowerCase()] = r.id; }); }
@@ -1169,7 +1195,7 @@ class Component extends DCLogic {
         const { data, error } = await this.sb().from('perfis').select('cargo,telefone,email,data_nascimento,cpf,matricula,nome_computador,armario,foto_url').eq('id', id).maybeSingle();
         if (error) throw error;
         const pick = (v, d) => (v != null && v !== '') ? v : d;
-        if (data) { f = { nome: u.nome, cargo: pick(data.cargo, base.cargo), tel: pick(data.telefone, base.tel), email: pick(data.email, base.email), bday: pick(data.data_nascimento, base.bday), cpf: data.cpf || '', mat: data.matricula || '', pc: data.nome_computador || '', arm: data.armario || '' }; foto = pick(data.foto_url, foto0); }
+        if (data) { f = { nome: u.nome, cargo: pick(data.cargo, base.cargo), tel: pick(data.telefone, base.tel), email: pick(data.email, base.email), bday: pick(data.data_nascimento, base.bday), cpf: data.cpf || '', mat: data.matricula || '', pc: data.nome_computador || '', arm: data.armario || '' }; foto = pick(data.foto_url, foto0); this.assinarFotos([foto]); }
       }
       const pat = await this.loadPatrimonio(u.usuario);
       this.setState(st => st.uEdit && st.uEdit.usuario === u.usuario ? { uEdit: { ...st.uEdit, loading: false, hasAccount: !!id, id, f, foto, pat } } : null);
@@ -1184,6 +1210,7 @@ class Component extends DCLogic {
       if (error) throw error;
       const { data: pub } = this.sb().storage.from('fotos-perfil').getPublicUrl(path);
       const url = pub && pub.publicUrl ? pub.publicUrl + '?t=' + Date.now() : '';
+      delete FOTO_SIG[path]; await this.assinarFotos([url]);
       this.setState(st => st.uEdit ? { uEdit: { ...st.uEdit, foto: url, uploading: false } } : null);
     } catch (e) { console.warn('[Hub] Upload de foto falhou:', e); this.setState(st => st.uEdit ? { uEdit: { ...st.uEdit, uploading: false } } : null); this.notify('Não foi possível enviar a foto: ' + errMsg(e), true); }
   }
@@ -1243,7 +1270,7 @@ class Component extends DCLogic {
     // orgUser: pessoa do organograma -> usuário; orgNome: nome corrigido por um administrador
     const orgUser = {}, orgNome = {}; s.users.forEach(x => { const o = orgFor(x.usuario, x.nome); if (o && !orgUser[o[0]]) { orgUser[o[0]] = x.usuario.toLowerCase(); if (x.nomeOrg) orgNome[o[0]] = x.nomeOrg; } });
     const P = o => { const u = unitOf(o[0]), nm = orgNome[o[0]] || o[3]; const pf = (orgUser[o[0]] && s.publicByUser[orgUser[o[0]]]) || this.publicProfileFor(o[3]) || {};
-      const img = pf.foto_url || o[6], tel = pf.telefone || o[5], bday = /^\d{2}\/\d{2}/.test(pf.data_nascimento || '') ? pf.data_nascimento.slice(0, 5) : o[7];
+      const img = fotoVer(pf.foto_url || o[6]), tel = pf.telefone || o[5], bday = /^\d{2}\/\d{2}/.test(pf.data_nascimento || '') ? pf.data_nascimento.slice(0, 5) : o[7];
       const sub = Object.values(SUBSTITUI).find(x => x.por === o[0]);
       return { id: o[0], name: nm, role: sub ? sub.nota : ((pf.cargo || '').trim() || o[2]), email: o[4], mailto: 'mailto:' + o[4], tel, img, hasImg: !!img, bgImg: img ? 'url("' + img + '")' : 'none', bday, d: bday, initials: ini(nm), unitId: u, unit: UNITS[u][0], color: UNITS[u][1], short: nm.split(' ').slice(0, 3).join(' '), open: () => { this.setState({ person: o[0] }); this.loadPersonAdmin(o[0]); }, hideImg }; };
     const people = ORG.map(P);
@@ -1645,10 +1672,10 @@ class Component extends DCLogic {
           data: p.data ? p.data.split('-').reverse().join('/') : '', st: p.publicado ? 'No portal' : 'Oculta', stBg: p.publicado ? '#dcf2e3' : '#f2f5f4', stFg: p.publicado ? '#146c35' : '#5f6b65', edit: () => this.portOpen(p) }));
         return { list, empty: s.portLoaded && !list.length, loading: !s.portLoaded, q: s.portQ || '', setQ: e => this.setState({ portQ: e.target.value }),
           summary: L.filter(p => p.publicado).length + ' no portal do PPA' + (L.some(p => !p.publicado) ? ' · ' + L.filter(p => !p.publicado).length + ' oculta(s)' : ''), novo: () => this.portOpen(null), portal: PORTAL_PPA }; })(), isAssplan: isAdmin && s.usrTab === 'assplan', isDocs: isAdmin && s.usrTab === 'docs', assplan, docs,
-      isBH: bhCan && s.usrTab === 'bh', bh, showTabs: isAdmin || bhCan,
+      isBH: bhCan && s.usrTab === 'bh', bh, backup: () => this.baixarBackup(), bkTxt: s.bkBusy ? 'Gerando…' : 'Backup', isAdminU: isAdmin, showTabs: isAdmin || bhCan,
       tabsTop: [['usuarios', 'Usuários', 'ph-users'], ...(isAdmin ? [['assplan', 'Patrimônios', 'ph-laptop'], ['portarias', 'Portarias', 'ph-scroll'], ['docs', 'Documentos e projetos', 'ph-folders']] : []), ...(bhCan ? [['bh', 'Banco de horas', 'ph-clock-countdown']] : [])].map(([id, name, ic]) => { const on = (s.usrTab || 'usuarios') === id; return { name, icon: 'ph-duotone ' + ic, pick: () => this.setState({ usrTab: id }), bg: on ? '#1f9d4c' : 'transparent', fg: on ? '#fff' : '#3d4943', fw: on ? '600' : '500' }; }), cursor: isAdmin ? 'pointer' : 'default', nameColor: isAdmin ? '#0b4f9c' : '#122019', openTitle: isAdmin ? 'Ver e editar dados' : '',
       tabs: [['all', 'Todos'], ['admin', 'Administradores'], ['editor', 'Editores']].map(([id, name]) => { const on = s.nivelF === id; return { name, count: id === 'all' ? UL.length : UL.filter(u => u.nivel === id).length, pick: set({ nivelF: id }), bg: on ? '#fff' : 'transparent', fg: on ? '#0b3d7a' : '#5f6b65' }; }),
-      list: UL.filter(u => (s.nivelF === 'all' || u.nivel === s.nivelF) && (!(s.usrQ || '').trim() || (u.nome + ' ' + u.usuario).toLowerCase().includes(s.usrQ.trim().toLowerCase())) && (!(s.usrUnits || []).length || u.acesso === 'Todas as unidades' || s.usrUnits.some(id => u.acesso.split(', ').includes(UNITS[id][0])))).slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt')).map(({ nome, usuario, acesso, nivel, senhaCriada }) => ({ nome, usuario, initials: ini(nome), photoBg: (() => { const pub = s.publicByUser[usuario.toLowerCase()], o = orgFor(usuario, nome), f = (pub && pub.foto_url) || (o && o[6]) || ''; return f ? 'url("' + f + '")' : 'none'; })(), avBg: me && usuario === me.usuario ? '#f5c518' : '#e7eef8',
+      list: UL.filter(u => (s.nivelF === 'all' || u.nivel === s.nivelF) && (!(s.usrQ || '').trim() || (u.nome + ' ' + u.usuario).toLowerCase().includes(s.usrQ.trim().toLowerCase())) && (!(s.usrUnits || []).length || u.acesso === 'Todas as unidades' || s.usrUnits.some(id => u.acesso.split(', ').includes(UNITS[id][0])))).slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt')).map(({ nome, usuario, acesso, nivel, senhaCriada }) => ({ nome, usuario, initials: ini(nome), photoBg: (() => { const pub = s.publicByUser[usuario.toLowerCase()], o = orgFor(usuario, nome), f = fotoVer((pub && pub.foto_url) || (o && o[6]) || ''); return f ? 'url("' + f + '")' : 'none'; })(), avBg: me && usuario === me.usuario ? '#f5c518' : '#e7eef8',
         aprova: scopeOf(usuario) ? 'Aprova férias: ' + scopeOf(usuario) : '', acesso: acesso === 'Todas as unidades' ? [{ name: 'Todas as unidades', color: '#1f9d4c' }] : acesso.split(', ').map(n => ({ name: n, color: unitColor(n) })),
         nivel: NV[nivel][0], nBg: NV[nivel][1], nFg: NV[nivel][2], nivelId: nivel, senha: senhaCriada ? 'Senha criada' : 'Sem senha (primeiro acesso)',
         setNivel: e => this.setNivel(usuario, e.target.value), reset: () => this.resetPassword(usuario, nome), canReset: isAdmin && senhaCriada, open: () => this.openUserEdit({ usuario, nome, acesso }) })) };
@@ -1732,7 +1759,7 @@ class Component extends DCLogic {
 
     const isCreate = s.lstep === 'create';
     const myOrg = me && me.org ? byId(me.org[0]) : null;
-    const photo = s.prof.foto || '';
+    const photo = fotoVer(s.prof.foto || '');
     const hr = new Date().getHours();
     const unread = s.notifs.filter(n => !n.lida).length;
     const NI = { lembrete: 'ph-alarm', convite: 'ph-envelope-open', alteracao: 'ph-pencil-simple', presenca: 'ph-check-circle', ferias: 'ph-umbrella' };
@@ -1743,7 +1770,7 @@ class Component extends DCLogic {
     const ueS = s.uEdit;
     const setUe = (grp, k) => e => { const val = e.target.type === 'checkbox' ? e.target.checked : e.target.value; this.setState(st => st.uEdit ? { uEdit: { ...st.uEdit, [grp]: { ...st.uEdit[grp], [k]: val } } } : null); };
     const ue = ueS ? { ...ueS, initials: ini(ueS.nome), loadingTxt: ueS.loading ? 'Carregando…' : '', ready: !ueS.loading, noAccount: !ueS.loading && !ueS.hasAccount, showFields: !ueS.loading && ueS.hasAccount, saveBtn: ueS.saving ? 'Salvando…' : 'Salvar',
-      fotoBg: ueS.foto ? 'url("' + ueS.foto + '")' : 'none', hasFoto: !!ueS.foto && !ueS.loading && ueS.hasAccount, canPhoto: !ueS.loading && ueS.hasAccount, fotoTxt: ueS.uploading ? 'Enviando…' : 'Trocar foto',
+      fotoBg: fotoVer(ueS.foto) ? 'url("' + fotoVer(ueS.foto) + '")' : 'none', hasFoto: !!ueS.foto && !ueS.loading && ueS.hasAccount, canPhoto: !ueS.loading && ueS.hasAccount, fotoTxt: ueS.uploading ? 'Enviando…' : 'Trocar foto',
       pickFoto: e => { const file = e.target.files && e.target.files[0]; e.target.value = ''; if (file) this.uploadUserPhoto(file); }, removeFoto: () => this.setState(st => st.uEdit ? { uEdit: { ...st.uEdit, foto: '' } } : null),
       set: ['nome', 'cargo', 'tel', 'email', 'bday', 'cpf', 'mat', 'pc', 'arm'].reduce((o, k) => (o[k] = setUe('f', k), o), {}), setPatTem: setUe('pat', 'tem'), setPatNum: setUe('pat', 'num'),
       save: () => this.saveUserEdit(), close: () => this.setState({ uEdit: null }) } : { f: {}, pat: {}, set: {} };
