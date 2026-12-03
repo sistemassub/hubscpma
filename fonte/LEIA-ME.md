@@ -83,3 +83,7 @@ exibido abaixo do nome. Os testes usam um organograma fictício (`testes/organog
    a(s) unidade(s) dela em `aprovadores_ferias_escopo`.
 2. Banco: incluir a pessoa na tabela `organograma` (id novo, superior_id, cargo, nome igual ao `nome_completo`, foto, ordem) — não é preciso mexer no código.
 3. Não é preciso publicar o site: a pessoa aparece no Hub no próximo login.
+
+## Segurança e backup (dez/2026)
+- **Fotos de perfil** ficam na pasta privada `fotos-perfil`. O banco guarda o endereço e o site o troca por um link temporário (6 h), gerado só para quem está logado (`assinarFotos` / `fotoVer`).
+- **Backup**: em Usuários, o botão **Backup** (só administradores) baixa um arquivo `.json` com todas as tabelas do Hub (função `agenda_admin_backup`) e a lista de arquivos. O banco de horas entra só para quem pode vê-lo. Os PDFs e as fotos não vão no arquivo, só a lista deles. Faça um backup por mês e guarde em local seguro, porque o arquivo contém CPF e outros dados pessoais.
