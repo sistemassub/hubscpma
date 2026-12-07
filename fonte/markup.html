@@ -805,6 +805,75 @@
     </sc-if>
 
 
+    <sc-if value="{{ v.sei }}" hint-placeholder-val="{{ false }}">
+      <section style="display:flex;flex-direction:column;gap:22px">
+        <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap">
+          <div style="display:flex;flex-direction:column;gap:4px">
+            <span style="font-size:13px;color:#7a867f">Gestão</span>
+            <h1 style="margin:0;font-weight:600;font-size:44px;letter-spacing:-0.04em;line-height:1">Processos SEI</h1>
+            <span style="font-size:15px;color:#5f6b65">{{ sei.summary }}</span>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button sc-camel-on-click="{{ sei.excel }}" title="Baixar a lista filtrada em Excel" style="border:1px solid #e4e8e6;background:#fff;border-radius:14px;padding:10px 14px;font-size:14px;font-weight:600;display:flex;gap:6px;align-items:center;white-space:nowrap"><i class="ph-duotone ph-file-xls" style="color:#1f9d4c;font-size:16px"></i>Excel</button>
+            <button sc-camel-on-click="{{ sei.pdf }}" title="Gerar PDF da lista filtrada" style="border:1px solid #e4e8e6;background:#fff;border-radius:14px;padding:10px 14px;font-size:14px;font-weight:600;display:flex;gap:6px;align-items:center;white-space:nowrap"><i class="ph-duotone ph-file-pdf" style="color:#b42318;font-size:16px"></i>PDF</button>
+            <button sc-camel-on-click="{{ sei.importar }}" title="Trazer os processos de uma planilha" style="border:1px solid #e4e8e6;background:#fff;border-radius:14px;padding:10px 14px;font-size:14px;font-weight:600;display:flex;gap:6px;align-items:center;white-space:nowrap"><i class="ph-duotone ph-upload-simple" style="color:#0b4f9c;font-size:16px"></i>Importar planilha</button>
+            <button sc-camel-on-click="{{ sei.novo }}" style="border:0;background:#1f9d4c;color:#fff;border-radius:14px;padding:10px 16px;font-size:14px;font-weight:600;display:flex;gap:6px;align-items:center;white-space:nowrap"><i class="ph-bold ph-plus"></i>Novo processo</button>
+          </div>
+        </div>
+        <div style="display:flex;gap:4px;background:#f2f5f4;border-radius:14px;padding:4px;align-self:flex-start;flex-wrap:wrap">
+          <sc-for list="{{ sei.tabs }}" as="t" hint-placeholder-count="3"><button sc-camel-on-click="{{ t.pick }}" style="border:0;border-radius:10px;padding:9px 16px;font-size:14px;font-weight:{{ t.fw }};background:{{ t.bg }};color:{{ t.fg }};display:flex;gap:8px;align-items:center"><i class="ph-duotone ph-buildings"></i>{{ t.name }}<small style="font-size:11px;font-weight:600;border-radius:999px;padding:1px 7px;background:{{ t.nBg }}">{{ t.n }}</small></button></sc-for>
+        </div>
+        <div class="hub-sei-stats">
+          <sc-for list="{{ sei.stats }}" as="x" hint-placeholder-count="4"><button sc-camel-on-click="{{ x.pick }}" title="{{ x.t }}" style="background:#f6f8f7;border-radius:20px;padding:18px 20px;display:flex;flex-direction:column;gap:2px;border:0;text-align:left;position:relative;cursor:pointer" style-hover="background:#edf1ef"><i class="{{ x.icon }}" style="position:absolute;top:16px;right:16px;font-size:22px;color:{{ x.c }}"></i><b style="font-size:34px;font-weight:600;letter-spacing:-0.04em;line-height:1">{{ x.v }}</b><span style="font-size:13px;color:#5f6b65">{{ x.l }}</span></button></sc-for>
+        </div>
+      </section>
+      <section style="display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <div style="position:relative;flex:1;min-width:240px">
+            <i class="ph-duotone ph-magnifying-glass" style="position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#7a867f;font-size:16px"></i>
+            <input value="{{ sei.q }}" sc-camel-on-input="{{ sei.setQ }}" placeholder="Buscar por número, assunto, interessado ou atribuído" style="width:100%;box-sizing:border-box;padding:12px 14px 12px 40px;border:1px solid #e4e8e6;border-radius:14px;font-size:14px;background:#f6f8f7">
+          </div>
+          <div style="position:relative">
+            <button sc-camel-on-click="{{ sei.toggleSt }}" style="border:1px solid #e4e8e6;background:#fff;border-radius:14px;padding:11px 14px;font-size:14px;font-weight:600;display:flex;gap:6px;align-items:center;white-space:nowrap"><i class="ph-duotone ph-funnel"></i>{{ sei.stLbl }}<i class="ph-bold ph-caret-down" style="font-size:12px"></i></button>
+            <sc-if value="{{ sei.stOpen }}" hint-placeholder-val="{{ false }}">
+              <div sc-camel-on-click="{{ sei.closeSt }}" style="position:fixed;inset:0;z-index:29"></div>
+              <div style="position:absolute;top:calc(100% + 6px);left:0;z-index:30;background:#fff;border:1px solid #e4e8e6;border-radius:16px;box-shadow:0 20px 50px #0b2b5522;padding:8px;width:250px;display:flex;flex-direction:column">
+                <label style="display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;cursor:pointer;font-size:14px"><input type="checkbox" checked="{{ sei.stAll }}" sc-camel-on-change="{{ sei.setAll }}" style="width:16px;height:16px;accent-color:#0b4f9c">(Selecionar tudo)<span style="margin-left:auto;font-size:12px;color:#7a867f">{{ sei.nTotal }}</span></label>
+                <div style="border-top:1px solid #f0f3f1;margin:4px 0"></div>
+                <sc-for list="{{ sei.stOpts }}" as="o" hint-placeholder-count="4"><label style="display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;cursor:pointer;font-size:14px"><input type="checkbox" checked="{{ o.on }}" sc-camel-on-change="{{ o.set }}" style="width:16px;height:16px;accent-color:#0b4f9c"><span style="width:10px;height:10px;border-radius:50%;flex:none;background:{{ o.c }}"></span>{{ o.st }}<span style="margin-left:auto;font-size:12px;color:#7a867f">{{ o.n }}</span></label></sc-for>
+              </div>
+            </sc-if>
+          </div>
+          <sc-raw-select value="{{ sei.pr }}" sc-camel-on-change="{{ sei.setPr }}" title="Prioridade" style="padding:11px 12px;border:1px solid #e4e8e6;border-radius:14px;font-size:14px;background:#fff;max-width:220px"><option value="">Todas as prioridades</option><option value="Alta">Alta</option><option value="Média">Média</option><option value="Baixa">Baixa</option></sc-raw-select>
+          <sc-raw-select value="{{ sei.ac }}" sc-camel-on-change="{{ sei.setAc }}" title="Acompanhamento especial" style="padding:11px 12px;border:1px solid #e4e8e6;border-radius:14px;font-size:14px;background:#fff;max-width:240px"><option value="">Todo acompanhamento especial</option><sc-for list="{{ sei.acs }}" as="o" hint-placeholder-count="0"><option value="{{ o.a }}">{{ o.a }}</option></sc-for></sc-raw-select>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:#5f6b65">
+          <span>{{ sei.info }}</span>
+          <sc-for list="{{ sei.chips }}" as="c" hint-placeholder-count="0"><span style="font-size:12px;background:#e7eef8;color:#0b3d7a;border-radius:999px;padding:4px 10px">{{ c.t }}</span></sc-for>
+          <sc-if value="{{ sei.canReset }}" hint-placeholder-val="{{ false }}"><button sc-camel-on-click="{{ sei.reset }}" style="font-size:12px;background:#fff;border:1px solid #e4e8e6;color:#5f6b65;border-radius:999px;padding:4px 10px;display:inline-flex;gap:6px;align-items:center"><i class="ph-bold ph-arrow-counter-clockwise"></i>Voltar ao padrão</button></sc-if>
+          <sc-if value="{{ sei.hidHint }}" hint-placeholder-val="{{ false }}"><button sc-camel-on-click="{{ sei.showAll }}" style="font-size:12px;color:#7a5d00;background:#fdf1c4;border-radius:999px;padding:4px 10px;border:0">{{ sei.hidTxt }}</button></sc-if>
+        </div>
+      </section>
+      <sc-if value="{{ sei.loading }}" hint-placeholder-val="{{ false }}"><span style="font-size:14px;color:#7a867f">Carregando processos…</span></sc-if>
+      <div class="hub-sei-tab">
+        <div class="hub-sei-row hub-sei-th">
+          <sc-for list="{{ sei.cols }}" as="h" hint-placeholder-count="8"><button sc-camel-on-click="{{ h.pick }}" class="{{ h.cls }}" style="border:0;background:transparent;padding:0;text-align:left;font-size:12px;font-weight:600;color:#5f6b65;cursor:pointer">{{ h.l }}<span style="font-size:10px;margin-left:4px;opacity:{{ h.arOp }}">{{ h.ar }}</span></button></sc-for>
+        </div>
+        <sc-for list="{{ sei.list }}" as="r" hint-placeholder-count="4">
+          <div sc-camel-on-click="{{ r.open }}" class="hub-sei-row hub-sei-tr" style="border-left:4px solid {{ r.c }};color:{{ r.txt }}">
+            <div class="hub-sei-as" style="display:flex;flex-direction:column;gap:3px;min-width:0"><b style="font-weight:{{ r.fw }};display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere">{{ r.assunto }}</b><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12px;color:#7a867f;font-variant-numeric:tabular-nums">{{ r.numero }}<button sc-camel-on-click="{{ r.copy }}" title="Copiar número" style="border:0;background:transparent;color:#7a867f;padding:0 3px;border-radius:6px;line-height:1"><i class="ph-duotone ph-copy"></i></button><sc-if value="{{ r.hasInt }}" hint-placeholder-val="{{ true }}"><span style="overflow-wrap:anywhere">· {{ r.interessado }}</span></sc-if></span></div>
+            <span class="hub-sei-dt" data-label="Entrada">{{ r.entrada }}</span>
+            <span class="hub-sei-dt" data-label="Prazo" style="color:{{ r.prazoC }};font-weight:{{ r.prazoW }}">{{ r.prazo }}</span>
+            <span class="hub-sei-dt hub-sei-hm" data-label="Saída">{{ r.saida }}</span>
+            <span style="font-size:12px;font-weight:600;color:{{ r.prC }}">{{ r.prioridade }}</span>
+            <span class="hub-sei-hm" style="overflow-wrap:anywhere">{{ r.atribuido }}</span>
+            <span><span style="display:inline-flex;gap:5px;align-items:center;border-radius:999px;padding:3px 9px;font-size:12px;font-weight:600;white-space:nowrap;background:{{ r.stBg }};color:{{ r.stFg }}"><span style="width:8px;height:8px;border-radius:50%;background:{{ r.c }}"></span>{{ r.status }}</span></span>
+            <span class="hub-sei-hm" style="overflow-wrap:anywhere">{{ r.ac }}</span>
+          </div>
+        </sc-for>
+      </div>
+      <sc-if value="{{ sei.empty }}" hint-placeholder-val="{{ false }}"><div style="border:1px dashed #d5dcd8;border-radius:20px;padding:32px;text-align:center;color:#7a867f">{{ sei.emptyTxt }}</div></sc-if>
+    </sc-if>
     <sc-if value="{{ v.usuarios }}" hint-placeholder-val="{{ false }}">
       <div style="display:flex;flex-direction:column;gap:24px">
         <div style="display:flex;flex-direction:column;gap:4px">
@@ -1322,6 +1391,80 @@
           <span style="flex:1"></span>
           <button sc-camel-on-click="{{ cpe.close }}" style="border:1px solid #e4e8e6;background:#fff;border-radius:12px;padding:10px 16px;font-size:14px;font-weight:500">Cancelar</button>
           <button sc-camel-on-click="{{ cpe.save }}" style="border:0;background:#1f9d4c;color:#fff;border-radius:12px;padding:10px 16px;font-size:14px;font-weight:600">{{ cpe.saveTxt }}</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ seiVer.open }}" hint-placeholder-val="{{ false }}">
+    <div sc-camel-on-click="{{ seiVer.close }}" style="position:fixed;inset:0;background:#0b2b5566;z-index:74"></div>
+    <aside style="position:fixed;top:0;right:0;height:100vh;width:min(480px,100vw);box-sizing:border-box;background:#fff;z-index:75;box-shadow:-20px 0 60px #0b2b5533;padding:24px;display:flex;flex-direction:column;gap:18px;overflow:auto">
+      <div style="display:flex;justify-content:space-between;align-items:center"><span style="display:inline-flex;gap:5px;align-items:center;border-radius:999px;padding:3px 9px;font-size:12px;font-weight:600;background:{{ seiVer.stBg }};color:{{ seiVer.stFg }}"><span style="width:8px;height:8px;border-radius:50%;background:{{ seiVer.c }}"></span>{{ seiVer.status }}</span><button sc-camel-on-click="{{ seiVer.close }}" title="Fechar" style="border:0;background:transparent;width:36px;height:36px;border-radius:10px;font-size:18px;color:#7a867f"><i class="ph-bold ph-x"></i></button></div>
+      <div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;color:#5f6b65;display:flex;gap:4px;align-items:center">Processo {{ seiVer.numero }}<button sc-camel-on-click="{{ seiVer.copy }}" title="Copiar número" style="border:0;background:transparent;color:#7a867f;padding:0 3px"><i class="ph-duotone ph-copy"></i></button></span><h2 style="margin:0;font-size:22px;font-weight:600;letter-spacing:-0.02em;line-height:1.25">{{ seiVer.assunto }}</h2></div>
+      <sc-if value="{{ seiVer.hasDias }}" hint-placeholder-val="{{ false }}"><span style="font-size:13px;color:{{ seiVer.diasC }};display:flex;gap:6px;align-items:center"><i class="ph-duotone ph-hourglass"></i>{{ seiVer.dias }}</span></sc-if>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+        <sc-for list="{{ seiVer.kv }}" as="x" hint-placeholder-count="8"><div style="background:#f6f8f7;border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:2px"><span style="font-size:11px;color:#7a867f">{{ x.k }}</span><b style="font-size:14px;font-weight:600;overflow-wrap:anywhere">{{ x.v }}</b></div></sc-for>
+      </div>
+      <span style="font-size:12px;color:#7a867f">{{ seiVer.quem }}</span>
+      <button sc-camel-on-click="{{ seiVer.edit }}" style="align-self:flex-start;border:1px solid #e4e8e6;background:#fff;border-radius:14px;padding:10px 14px;font-size:14px;font-weight:600;display:flex;gap:6px;align-items:center"><i class="ph-duotone ph-pencil-simple"></i>Editar</button>
+    </aside>
+  </sc-if>
+
+  <sc-if value="{{ seiF.open }}" hint-placeholder-val="{{ false }}">
+    <div style="position:fixed;inset:0;background:#0b2b5566;display:grid;place-items:center;z-index:76;padding:20px">
+      <div style="width:min(640px,100%);max-height:calc(100vh - 40px);overflow:auto;background:#fff;border-radius:24px;box-shadow:0 30px 80px #0b2b5544">
+        <div style="background:#0b3d7a;color:#fff;padding:18px 22px;font-size:18px;font-weight:600;display:flex;gap:10px;align-items:center"><i class="ph-duotone ph-files"></i><span style="flex:1">{{ seiF.title }}</span><button sc-camel-on-click="{{ seiF.close }}" title="Fechar" style="border:0;background:transparent;color:#fff;font-size:18px"><i class="ph-bold ph-x"></i></button></div>
+        <div class="hub-sei-form">
+          <label>Número do processo<input value="{{ seiF.e.numero }}" sc-camel-on-input="{{ seiF.set.numero }}" maxlength="60" placeholder="Ex.: 202600004018824"></label>
+          <label>Unidade<sc-raw-select value="{{ seiF.e.unidade }}" sc-camel-on-change="{{ seiF.set.unidade }}"><sc-for list="{{ seiF.unids }}" as="o" hint-placeholder-count="3"><option value="{{ o.v }}">{{ o.n }}</option></sc-for></sc-raw-select></label>
+          <label class="hub-sei-full">Assunto<input value="{{ seiF.e.assunto }}" sc-camel-on-input="{{ seiF.set.assunto }}" maxlength="500"></label>
+          <label>Interessado<input value="{{ seiF.e.interessado }}" sc-camel-on-input="{{ seiF.set.interessado }}" maxlength="200"></label>
+          <label>Data de entrada<input type="date" value="{{ seiF.e.entrada }}" sc-camel-on-input="{{ seiF.set.entrada }}"></label>
+          <label>Prioridade<sc-raw-select value="{{ seiF.e.prioridade }}" sc-camel-on-change="{{ seiF.set.prioridade }}"><sc-for list="{{ seiF.prs }}" as="o" hint-placeholder-count="4"><option value="{{ o.v }}">{{ o.n }}</option></sc-for></sc-raw-select></label>
+          <label>Status<sc-raw-select value="{{ seiF.e.status }}" sc-camel-on-change="{{ seiF.set.status }}"><sc-for list="{{ seiF.sts }}" as="o" hint-placeholder-count="4"><option value="{{ o.v }}">{{ o.n }}</option></sc-for></sc-raw-select></label>
+          <label>Prazo<input type="date" value="{{ seiF.e.prazo }}" sc-camel-on-input="{{ seiF.set.prazo }}"></label>
+          <sc-if value="{{ seiF.semPrazo }}" hint-placeholder-val="{{ true }}"><label>Prazo sem data (opcional)<input value="{{ seiF.e.prazo_obs }}" sc-camel-on-input="{{ seiF.set.prazo_obs }}" maxlength="60" placeholder="Ex.: Mensal"></label></sc-if>
+          <label>Data de saída<input type="date" value="{{ seiF.e.saida }}" sc-camel-on-input="{{ seiF.set.saida }}"></label>
+          <label>Atribuído<input value="{{ seiF.e.atribuido }}" sc-camel-on-input="{{ seiF.set.atribuido }}" maxlength="200"></label>
+          <label class="hub-sei-full">Acompanhamento especial<input list="hub-sei-acs" value="{{ seiF.e.acompanhamento }}" sc-camel-on-input="{{ seiF.set.acompanhamento }}" maxlength="200"><datalist id="hub-sei-acs"><sc-for list="{{ seiF.acs }}" as="x" hint-placeholder-count="0"><option value="{{ x.a }}"></option></sc-for></datalist></label>
+        </div>
+        <div style="padding:0 22px 20px;display:flex;gap:8px;align-items:center">
+          <sc-if value="{{ seiF.canDel }}" hint-placeholder-val="{{ false }}"><button sc-camel-on-click="{{ seiF.del }}" style="border:0;background:{{ seiF.delBg }};color:#b42318;border-radius:10px;padding:10px 12px;font-size:14px;font-weight:600">{{ seiF.delTxt }}</button></sc-if>
+          <span style="flex:1"></span>
+          <button sc-camel-on-click="{{ seiF.close }}" style="border:1px solid #e4e8e6;background:#fff;border-radius:12px;padding:10px 16px;font-size:14px;font-weight:500">Cancelar</button>
+          <button sc-camel-on-click="{{ seiF.save }}" style="border:0;background:#1f9d4c;color:#fff;border-radius:12px;padding:10px 16px;font-size:14px;font-weight:600">{{ seiF.saveTxt }}</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ seiImp.open }}" hint-placeholder-val="{{ false }}">
+    <div style="position:fixed;inset:0;background:#0b2b5566;display:grid;place-items:center;z-index:76;padding:20px">
+      <div style="width:min(620px,100%);max-height:calc(100vh - 40px);overflow:auto;background:#fff;border-radius:24px;box-shadow:0 30px 80px #0b2b5544">
+        <div style="background:#0b3d7a;color:#fff;padding:18px 22px;font-size:18px;font-weight:600;display:flex;gap:10px;align-items:center"><i class="ph-duotone ph-upload-simple"></i><span style="flex:1">Importar planilha</span><button sc-camel-on-click="{{ seiImp.close }}" title="Fechar" style="border:0;background:transparent;color:#fff;font-size:18px"><i class="ph-bold ph-x"></i></button></div>
+        <div style="padding:20px 22px;display:flex;flex-direction:column;gap:14px">
+          <span style="font-size:13px;color:#5f6b65;line-height:1.5">Escolha a unidade e a planilha (.xlsx, .xls ou .csv). O Hub procura as colunas pelo cabeçalho (Processo, Entrada, Assunto, Interessado, Prioridade, Prazo, Saída, Atribuído, Status e Acompanhamento especial). Processos que já estão cadastrados na unidade são <b>atualizados</b>, sem duplicar. Nada é gravado antes de você confirmar.</span>
+          <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:#3d4943">Unidade<sc-raw-select value="{{ seiImp.unidade }}" sc-camel-on-change="{{ seiImp.setUn }}" style="padding:10px 12px;border:1px solid #e4e8e6;border-radius:12px;font-size:14px;font-weight:400;background:#fff;max-width:240px"><sc-for list="{{ seiImp.unids }}" as="o" hint-placeholder-count="3"><option value="{{ o.v }}">{{ o.v }}</option></sc-for></sc-raw-select></label>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+            <label style="border:1px solid #e4e8e6;background:#fff;border-radius:12px;padding:9px 14px;font-size:14px;font-weight:600;display:flex;gap:6px;align-items:center;cursor:pointer"><i class="ph-duotone ph-file-xls" style="color:#1f9d4c"></i>Escolher planilha<input type="file" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" sc-camel-on-change="{{ seiImp.pick }}" style="display:none"></label>
+            <span style="font-size:13px;color:#5f6b65">{{ seiImp.arquivo }}</span>
+          </div>
+          <sc-if value="{{ seiImp.lendo }}" hint-placeholder-val="{{ false }}"><span style="font-size:13px;color:#0b4f9c;display:flex;gap:6px;align-items:center"><i class="ph-bold ph-spinner"></i>Lendo a planilha…</span></sc-if>
+          <sc-if value="{{ seiImp.hasErro }}" hint-placeholder-val="{{ false }}"><span style="font-size:13px;border-radius:10px;padding:10px 12px;background:#fbe1e1;color:#b42318">{{ seiImp.erro }}</span></sc-if>
+          <sc-if value="{{ seiImp.hasRes }}" hint-placeholder-val="{{ false }}">
+            <div style="display:flex;flex-direction:column;gap:8px;background:#eaf6ee;border:1px solid #cfe9d8;border-radius:14px;padding:12px 14px;font-size:13px;color:#146c35">
+              <b>{{ seiImp.resumo }}</b>
+              <span>{{ seiImp.res.porSt }}</span>
+              <div style="display:flex;flex-wrap:wrap;gap:6px"><sc-for list="{{ seiImp.reconhecidas }}" as="x" hint-placeholder-count="0"><span style="font-size:12px;background:#fff;border-radius:999px;padding:3px 9px;color:#3d4943">{{ x.t }}</span></sc-for></div>
+            </div>
+            <sc-if value="{{ seiImp.hasFaltam }}" hint-placeholder-val="{{ false }}"><span style="font-size:13px;color:#7a5d00;background:#fdf1c4;border-radius:10px;padding:8px 10px">{{ seiImp.faltam }}</span></sc-if>
+            <sc-if value="{{ seiImp.hasSemSt }}" hint-placeholder-val="{{ false }}"><span style="font-size:13px;color:#7a5d00;background:#fdf1c4;border-radius:10px;padding:8px 10px">{{ seiImp.semSt }}</span></sc-if>
+            <sc-if value="{{ seiImp.hasRep }}" hint-placeholder-val="{{ false }}"><span style="font-size:13px;color:#7a5d00;background:#fdf1c4;border-radius:10px;padding:8px 10px">{{ seiImp.rep }}</span></sc-if>
+          </sc-if>
+        </div>
+        <div style="padding:0 22px 20px;display:flex;gap:8px;justify-content:flex-end">
+          <button sc-camel-on-click="{{ seiImp.close }}" style="border:1px solid #e4e8e6;background:#fff;border-radius:12px;padding:10px 16px;font-size:14px;font-weight:500">Cancelar</button>
+          <button sc-camel-on-click="{{ seiImp.go }}" style="border:0;background:{{ seiImp.goBg }};color:#fff;border-radius:12px;padding:10px 16px;font-size:14px;font-weight:600">{{ seiImp.goTxt }}</button>
         </div>
       </div>
     </div>

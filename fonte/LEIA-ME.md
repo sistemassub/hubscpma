@@ -87,3 +87,10 @@ exibido abaixo do nome. Os testes usam um organograma fictício (`testes/organog
 ## Segurança e backup (dez/2026)
 - **Fotos de perfil** ficam na pasta privada `fotos-perfil`. O banco guarda o endereço e o site o troca por um link temporário (6 h), gerado só para quem está logado (`assinarFotos` / `fotoVer`).
 - **Backup**: em Usuários, o botão **Backup** (só administradores) baixa um arquivo `.json` com todas as tabelas do Hub (função `agenda_admin_backup`) e a lista de arquivos. O banco de horas entra só para quem pode vê-lo. Os PDFs e as fotos não vão no arquivo, só a lista deles. Faça um backup por mês e guarde em local seguro, porque o arquivo contém CPF e outros dados pessoais.
+
+## Processos SEI (Gestão)
+- Aba **Processos SEI** no menu (grupo Gestão). Só aparece para quem está na tabela `processos_sei_acesso` (hoje: giovanna.cintra e otavio.cintra). Para dar acesso a outra pessoa, inclua o usuário nessa tabela pelo Supabase.
+- Dados na tabela `processos_sei`, uma linha por processo e por unidade (SMA, GAPPP, GEMONIT). O número não se repete dentro da mesma unidade.
+- **Importar planilha** (.xlsx, .xls ou .csv): o Hub acha as colunas pelo cabeçalho, mostra um resumo e só grava depois da confirmação. Processo que já existe na unidade é atualizado, sem duplicar.
+- **Excel** e **PDF** baixam a lista com os filtros que estiverem aplicados.
+- Teste: `XLSX_JS=<xlsx.full.min.js> node fonte/testes/sei.js index.html <pasta-de-fotos>` (pacote `xlsx@0.18.5`).
