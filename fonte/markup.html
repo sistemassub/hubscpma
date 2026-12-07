@@ -812,12 +812,13 @@
             <span style="font-size:13px;color:#7a867f">Gestão</span>
             <h1 style="margin:0;font-weight:600;font-size:44px;letter-spacing:-0.04em;line-height:1">Processos SEI</h1>
             <span style="font-size:15px;color:#5f6b65">{{ sei.summary }}</span>
+            <sc-if value="{{ sei.soVer }}" hint-placeholder-val="{{ false }}"><span style="align-self:flex-start;font-size:12px;color:#0b3d7a;background:#e7eef8;border-radius:999px;padding:4px 10px;display:flex;gap:6px;align-items:center"><i class="ph-duotone ph-eye"></i>Somente visualização</span></sc-if>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button sc-camel-on-click="{{ sei.excel }}" title="Baixar a lista filtrada em Excel" style="border:1px solid #e4e8e6;background:#fff;border-radius:14px;padding:10px 14px;font-size:14px;font-weight:600;display:flex;gap:6px;align-items:center;white-space:nowrap"><i class="ph-duotone ph-file-xls" style="color:#1f9d4c;font-size:16px"></i>Excel</button>
             <button sc-camel-on-click="{{ sei.pdf }}" title="Gerar PDF da lista filtrada" style="border:1px solid #e4e8e6;background:#fff;border-radius:14px;padding:10px 14px;font-size:14px;font-weight:600;display:flex;gap:6px;align-items:center;white-space:nowrap"><i class="ph-duotone ph-file-pdf" style="color:#b42318;font-size:16px"></i>PDF</button>
-            <button sc-camel-on-click="{{ sei.importar }}" title="Trazer os processos de uma planilha" style="border:1px solid #e4e8e6;background:#fff;border-radius:14px;padding:10px 14px;font-size:14px;font-weight:600;display:flex;gap:6px;align-items:center;white-space:nowrap"><i class="ph-duotone ph-upload-simple" style="color:#0b4f9c;font-size:16px"></i>Importar planilha</button>
-            <button sc-camel-on-click="{{ sei.novo }}" style="border:0;background:#1f9d4c;color:#fff;border-radius:14px;padding:10px 16px;font-size:14px;font-weight:600;display:flex;gap:6px;align-items:center;white-space:nowrap"><i class="ph-bold ph-plus"></i>Novo processo</button>
+            <sc-if value="{{ sei.pode }}" hint-placeholder-val="{{ true }}"><button sc-camel-on-click="{{ sei.importar }}" title="Trazer os processos de uma planilha" style="border:1px solid #e4e8e6;background:#fff;border-radius:14px;padding:10px 14px;font-size:14px;font-weight:600;display:flex;gap:6px;align-items:center;white-space:nowrap"><i class="ph-duotone ph-upload-simple" style="color:#0b4f9c;font-size:16px"></i>Importar planilha</button>
+            <button sc-camel-on-click="{{ sei.novo }}" style="border:0;background:#1f9d4c;color:#fff;border-radius:14px;padding:10px 16px;font-size:14px;font-weight:600;display:flex;gap:6px;align-items:center;white-space:nowrap"><i class="ph-bold ph-plus"></i>Novo processo</button></sc-if>
           </div>
         </div>
         <div style="display:flex;gap:4px;background:#f2f5f4;border-radius:14px;padding:4px;align-self:flex-start;flex-wrap:wrap">
@@ -1406,7 +1407,7 @@
         <sc-for list="{{ seiVer.kv }}" as="x" hint-placeholder-count="8"><div style="background:#f6f8f7;border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:2px"><span style="font-size:11px;color:#7a867f">{{ x.k }}</span><b style="font-size:14px;font-weight:600;overflow-wrap:anywhere">{{ x.v }}</b></div></sc-for>
       </div>
       <span style="font-size:12px;color:#7a867f">{{ seiVer.quem }}</span>
-      <button sc-camel-on-click="{{ seiVer.edit }}" style="align-self:flex-start;border:1px solid #e4e8e6;background:#fff;border-radius:14px;padding:10px 14px;font-size:14px;font-weight:600;display:flex;gap:6px;align-items:center"><i class="ph-duotone ph-pencil-simple"></i>Editar</button>
+      <sc-if value="{{ seiVer.pode }}" hint-placeholder-val="{{ true }}"><button sc-camel-on-click="{{ seiVer.edit }}" style="align-self:flex-start;border:1px solid #e4e8e6;background:#fff;border-radius:14px;padding:10px 14px;font-size:14px;font-weight:600;display:flex;gap:6px;align-items:center"><i class="ph-duotone ph-pencil-simple"></i>Editar</button></sc-if>
     </aside>
   </sc-if>
 
@@ -1415,7 +1416,7 @@
       <div style="width:min(640px,100%);max-height:calc(100vh - 40px);overflow:auto;background:#fff;border-radius:24px;box-shadow:0 30px 80px #0b2b5544">
         <div style="background:#0b3d7a;color:#fff;padding:18px 22px;font-size:18px;font-weight:600;display:flex;gap:10px;align-items:center"><i class="ph-duotone ph-files"></i><span style="flex:1">{{ seiF.title }}</span><button sc-camel-on-click="{{ seiF.close }}" title="Fechar" style="border:0;background:transparent;color:#fff;font-size:18px"><i class="ph-bold ph-x"></i></button></div>
         <div class="hub-sei-form">
-          <label>Número do processo<input value="{{ seiF.e.numero }}" sc-camel-on-input="{{ seiF.set.numero }}" maxlength="60" placeholder="Ex.: 202600004018824"></label>
+          <label>Número do processo<input value="{{ seiF.e.numero }}" sc-camel-on-input="{{ seiF.set.numero }}" maxlength="60" placeholder="Ex.: 202600004018824" style="border-color:{{ seiF.numBorda }}"><sc-if value="{{ seiF.jaExiste }}" hint-placeholder-val="{{ false }}"><span style="font-size:12px;font-weight:600;color:#b42318;display:flex;gap:4px;align-items:center"><i class="ph-duotone ph-warning"></i>{{ seiF.dupTxt }}</span></sc-if><sc-if value="{{ seiF.temOutras }}" hint-placeholder-val="{{ false }}"><span style="font-size:12px;font-weight:500;color:#0b4f9c">{{ seiF.outrasTxt }}</span></sc-if></label>
           <label>Unidade<sc-raw-select value="{{ seiF.e.unidade }}" sc-camel-on-change="{{ seiF.set.unidade }}"><sc-for list="{{ seiF.unids }}" as="o" hint-placeholder-count="3"><option value="{{ o.v }}">{{ o.n }}</option></sc-for></sc-raw-select></label>
           <label class="hub-sei-full">Assunto<input value="{{ seiF.e.assunto }}" sc-camel-on-input="{{ seiF.set.assunto }}" maxlength="500"></label>
           <label>Interessado<input value="{{ seiF.e.interessado }}" sc-camel-on-input="{{ seiF.set.interessado }}" maxlength="200"></label>

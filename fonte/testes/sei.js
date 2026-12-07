@@ -30,6 +30,7 @@ const writes = [];
     if (p.startsWith('/auth/v1/user')) return json(sess.user);
     if (p === '/rest/v1/rpc/agenda_login_status') return json([{ existe: true, senha_criada: true }]);
     if (p === '/rest/v1/rpc/agenda_sei_ok') return json(true);
+    if (p === '/rest/v1/rpc/agenda_sei_editor') return json(!process.env.SEI_LEITOR);
     if (p.startsWith('/rest/v1/rpc/')) return json([]);
     const table = p.replace('/rest/v1/', '');
     if (table === 'usuarios_autorizados') return json(users);
@@ -56,6 +57,12 @@ const writes = [];
   console.log('padrão esconde concluídos:', !t.includes('Fundo Protege - ') && !t.includes('Formulário de submissão') && t.includes('1 concluídos ocultos'));
   console.log('prazo MENSAL aparece:', t.includes('MENSAL'));
   await shot('sei-01-lista');
+  if (process.env.SEI_LEITOR) { // quem só visualiza: sem botões de edição
+    const tl = await page.locator('body').innerText();
+    console.log('leitor: aviso "Somente visualização":', tl.includes('Somente visualização'), '| sem Novo processo/Importar:', !tl.includes('Novo processo') && !tl.includes('Importar planilha'), '| Excel e PDF:', tl.includes('Excel') && tl.includes('PDF'));
+    await page.getByText('Solicitação de autorização para participação em congresso').first().click(); await page.waitForTimeout(300);
+    console.log('leitor: detalhe abre sem Editar:', (await page.locator('aside').last().innerText()).includes('Interessado') && await page.getByRole('button', { name: /^Editar$/ }).count() === 0);
+    console.log('erros:', errors.length ? errors : 'nenhum'); await browser.close(); return; }
   // filtro prazo vencido
   await page.getByText('com prazo vencido').click(); await page.waitForTimeout(200); t = await page.locator('body').innerText();
   console.log('prazo vencido: 1 de 3:', t.includes('1 de 3 processos'));
@@ -90,7 +97,11 @@ const writes = [];
   await page.getByRole('button', { name: /Novo processo/ }).click(); await page.waitForTimeout(200);
   await page.locator('.hub-sei-form input').nth(0).fill('202600099000001'); await page.locator('.hub-sei-form input').nth(1).fill('dup');
   await page.getByRole('button', { name: 'Salvar', exact: true }).click(); await page.waitForTimeout(300);
-  console.log('duplicado barrado:', (await page.locator('body').innerText()).includes('já está cadastrado'));
+  console.log('aviso ao digitar:', (await page.locator('.hub-sei-form').innerText()).includes('Processo já existente na unidade (SMA).'));
+  console.log('duplicado barrado:', (await page.locator('body').innerText()).includes('Processo já existente na unidade'), '| gravações:', writes.filter(w => w[0] === 'POST').length);
+  await page.locator('.hub-sei-form select').first().selectOption('GEMONIT'); await page.waitForTimeout(200);
+  const ft = await page.locator('.hub-sei-form').innerText();
+  console.log('em outra unidade pode:', !ft.includes('Processo já existente') && ft.includes('Também cadastrado na SMA'));
   await page.getByRole('button', { name: 'Cancelar' }).click();
   // exportações
   const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /^Excel$/ }).click()]);
