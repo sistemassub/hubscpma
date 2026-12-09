@@ -837,7 +837,7 @@
             <i class="ph-duotone ph-magnifying-glass" style="position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#7a867f;font-size:16px"></i>
             <input value="{{ sei.q }}" sc-camel-on-input="{{ sei.setQ }}" placeholder="Buscar por número, assunto, interessado ou atribuído" style="width:100%;box-sizing:border-box;padding:12px 14px 12px 40px;border:1px solid #e4e8e6;border-radius:14px;font-size:14px;background:#f6f8f7">
           </div>
-<sc-if value="{{ sei.sma }}" hint-placeholder-val="{{ true }}"><div style="position:relative">
+<div style="position:relative">
             <button sc-camel-on-click="{{ sei.toggleSt }}" style="border:1px solid #e4e8e6;background:#fff;border-radius:14px;padding:11px 14px;font-size:14px;font-weight:600;display:flex;gap:6px;align-items:center;white-space:nowrap"><i class="ph-duotone ph-funnel"></i>{{ sei.stLbl }}<i class="ph-bold ph-caret-down" style="font-size:12px"></i></button>
             <sc-if value="{{ sei.stOpen }}" hint-placeholder-val="{{ false }}">
               <div sc-camel-on-click="{{ sei.closeSt }}" style="position:fixed;inset:0;z-index:29"></div>
@@ -848,10 +848,10 @@
               </div>
             </sc-if>
           </div>
+          <sc-if value="{{ sei.sma }}" hint-placeholder-val="{{ true }}">
           <sc-raw-select value="{{ sei.pr }}" sc-camel-on-change="{{ sei.setPr }}" title="Prioridade" style="padding:11px 12px;border:1px solid #e4e8e6;border-radius:14px;font-size:14px;background:#fff;max-width:220px"><option value="">Todas as prioridades</option><option value="Alta">Alta</option><option value="Média">Média</option><option value="Baixa">Baixa</option></sc-raw-select>
           <sc-raw-select value="{{ sei.ac }}" sc-camel-on-change="{{ sei.setAc }}" title="Acompanhamento especial" style="padding:11px 12px;border:1px solid #e4e8e6;border-radius:14px;font-size:14px;background:#fff;max-width:240px"><option value="">Acompanhamento: todos</option><sc-for list="{{ sei.acs }}" as="o" hint-placeholder-count="0"><option value="{{ o.a }}">{{ o.a }}</option></sc-for></sc-raw-select></sc-if>
           <sc-if value="{{ sei.sup }}" hint-placeholder-val="{{ false }}">
-          <sc-raw-select value="{{ sei.sit }}" sc-camel-on-change="{{ sei.setSit }}" title="Situação" style="padding:11px 12px;border:1px solid #e4e8e6;border-radius:14px;font-size:14px;background:#fff;max-width:240px"><option value="Pendente">Situação: Pendente</option><option value="Concluído">Situação: Concluído (OK)</option><option value="">Situação: todas</option></sc-raw-select>
           <sc-raw-select value="{{ sei.at }}" sc-camel-on-change="{{ sei.setAt }}" title="Atribuído / encaminhado à" style="padding:11px 12px;border:1px solid #e4e8e6;border-radius:14px;font-size:14px;background:#fff;max-width:240px"><option value="">Todos os atribuídos</option><sc-for list="{{ sei.ats }}" as="o" hint-placeholder-count="0"><option value="{{ o.a }}">{{ o.a }}</option></sc-for></sc-raw-select>
           <sc-raw-select value="{{ sei.bl }}" sc-camel-on-change="{{ sei.setBl }}" title="Bloco interno" style="padding:11px 12px;border:1px solid #e4e8e6;border-radius:14px;font-size:14px;background:#fff;max-width:240px"><option value="">Todos os blocos</option><sc-for list="{{ sei.bls }}" as="o" hint-placeholder-count="0"><option value="{{ o.a }}">{{ o.a }}</option></sc-for></sc-raw-select>
           </sc-if>

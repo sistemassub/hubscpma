@@ -1959,7 +1959,7 @@ class Component extends DCLogic {
         const pend = r => r.status !== 'Concluído', aqui = r => new RegExp('^' + un + '\\b').test(r.atribuido || '');
         const q = semAcento((s.seiQ || '').trim()), sit = s.seiSit || '';
         const valor = (r, k) => k === 'status' ? (pend(r) ? 0 : 1) : ['entrada', 'saida'].includes(k) ? (r[k] || (s.seiDir > 0 ? '9999' : '0000')) : semAcento(r[k]);
-        const L = D.filter(r => (!sit || (sit === 'Pendente' ? pend(r) : !pend(r))) && (!s.seiOnde || (s.seiOnde === 'aqui' ? aqui(r) : !aqui(r)))
+        const L = D.filter(r => sit !== 'nenhum' && (!sit || (sit === 'Pendente' ? pend(r) : !pend(r))) && (!s.seiOnde || (s.seiOnde === 'aqui' ? aqui(r) : !aqui(r)))
           && (!q || semAcento([r.numero, r.assunto, r.interessado, r.atribuido, r.o_que_fazer, r.observacao, r.bloco].join(' ')).includes(q)) && (!s.seiAt || r.atribuido === s.seiAt) && (!s.seiBl || r.bloco === s.seiBl))
           .sort((a, b) => { const x = valor(a, s.seiSort), y = valor(b, s.seiSort); return (x < y ? -1 : x > y ? 1 : 0) * s.seiDir || String(b.entrada || '').localeCompare(String(a.entrada || '')); });
         const P = D.filter(pend), uniq = k => [...new Set(D.map(r => r[k]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt'));
@@ -1967,7 +1967,7 @@ class Component extends DCLogic {
         const head = ['Processo', 'Assunto', 'Interessado/demandante', ab[1], 'O que fazer?', 'Atribuído / encaminhado à', 'Data de envio', 'Observação', 'Bloco interno', 'Concluído?', 'Lista', 'Unidade'];
         const linhas = () => L.map(r => [r.numero, r.assunto, r.interessado, seiFd(r.entrada, true) || r.prazo_obs, r.o_que_fazer, r.atribuido, seiFd(r.saida, true), r.observacao, r.bloco, pend(r) ? '' : 'OK', r.lista, r.unidade]);
         const chips = [s.seiQ && 'busca “' + s.seiQ.trim() + '”', s.seiAt && 'atribuído: ' + s.seiAt, s.seiBl && 'bloco: ' + s.seiBl, s.seiOnde && (s.seiOnde === 'aqui' ? 'pendentes na ' + un : 'pendentes em outras gerências')].filter(Boolean);
-        const filtroTxt = [li, sit ? (sit === 'Pendente' ? 'pendentes' : 'concluídos') : 'todas as situações', ...chips].join(' · ');
+        const filtroTxt = [li, sit ? (sit === 'Pendente' ? 'pendentes' : sit === 'nenhum' ? 'nenhuma situação' : 'concluídos') : 'todas as situações', ...chips].join(' · ');
         const cols = [['assunto', 'Processo e assunto'], ['entrada', ab[0]], ['o_que_fazer', 'O que fazer?'], ['atribuido', 'Atribuído / encaminhado à'], ['saida', 'Data envio'], ['bloco', 'Bloco interno'], ['status', 'Concluído?']];
         const pad = () => this.setState({ seiSit: 'Pendente', seiOnde: '', seiQ: '', seiAt: '', seiBl: '' });
         return { sup: true, sma: false, tabs, loading: !s.seiLoaded,
@@ -1976,7 +1976,13 @@ class Component extends DCLogic {
           stats: [[P.length, 'pendentes', 'em ' + li.toLowerCase(), 'ph-hourglass-medium', '#d4a800', 'Pendente', ''], [P.filter(aqui).length, 'pendentes na ' + un, 'atribuídos à própria unidade', 'ph-buildings', '#0b4f9c', 'Pendente', 'aqui'],
             [P.filter(r => !aqui(r)).length, 'pendentes em outras gerências', 'encaminhados a outras unidades', 'ph-arrow-square-out', '#00739e', 'Pendente', 'fora'], [D.length - P.length, 'concluídos', 'de ' + D.length + ' no total', 'ph-check-circle', '#57a832', 'Concluído', '']]
             .map(([v, l, t, ic, c, si, on]) => ({ v: String(v), l, t, icon: 'ph-duotone ' + ic, c, pick: () => this.setState({ seiSit: si, seiOnde: on }) })),
-          q: s.seiQ, setQ: e => this.setState({ seiQ: e.target.value }), sit, setSit: e => this.setState({ seiSit: e.target.value }),
+          q: s.seiQ, setQ: e => this.setState({ seiQ: e.target.value }),
+          stOpen: !!s.seiStOpen, toggleSt: () => this.setState({ seiStOpen: !s.seiStOpen }), closeSt: () => this.setState({ seiStOpen: false }),
+          stLbl: 'Situação: ' + (!sit ? 'todas' : sit === 'nenhum' ? 'nenhuma' : sit === 'Pendente' ? 'Pendente' : 'Concluído (OK)'), stAll: !sit, nTotal: String(D.length),
+          setAll: e => { const v = e.target.checked; this.setState({ seiSit: v ? '' : 'nenhum', seiOnde: '' }); },
+          stOpts: [['Pendente', P.length], ['Concluído', D.length - P.length]].map(([st, n]) => { const on = !sit || sit === st;
+            return { st: st === 'Concluído' ? 'Concluído (OK)' : st, n: String(n), on, c: SEI_SS[st][0], set: e => { const v = e.target.checked, outro = st === 'Pendente' ? 'Concluído' : 'Pendente', outroOn = !sit || sit === outro;
+              this.setState({ seiSit: v ? (outroOn ? '' : st) : (outroOn ? outro : 'nenhum'), seiOnde: v ? s.seiOnde : '' }); } }; }),
           at: s.seiAt, setAt: e => this.setState({ seiAt: e.target.value }), ats: uniq('atribuido').map(a => ({ a })), bl: s.seiBl, setBl: e => this.setState({ seiBl: e.target.value }), bls: uniq('bloco').map(a => ({ a })),
           cols: cols.map(([k, l]) => { const on = s.seiSort === k; return { l, ar: on ? (s.seiDir > 0 ? '▲' : '▼') : '↕', arOp: on ? 1 : 0.35, cls: ['saida', 'bloco'].includes(k) ? 'hub-sei-hm' : '', pick: () => this.setState({ seiSort: k, seiDir: on ? -s.seiDir : (['entrada', 'saida'].includes(k) ? -1 : 1) }) }; }),
           list: L.map(r => { const done = !pend(r), c = SEI_SS[done ? 'Concluído' : 'Pendente'];
@@ -1990,7 +1996,7 @@ class Component extends DCLogic {
           excel: () => this.exportCsv('processos-sei-' + un.toLowerCase() + '-' + li.toLowerCase() + '-' + todayIso(), head, linhas()),
           pdf: () => this.exportPdf('Processos SEI — ' + un + ' · ' + li, filtroTxt, [head[0], head[1], head[3], head[4], head[5], head[6], head[8], head[9]], linhas().map(x => [x[0], x[1], x[3], x[4] + (x[7] ? ' (' + x[7] + ')' : ''), x[5], x[6], x[8], x[9]])),
           pode, soVer: !pode, novo: () => this.seiNovo(), importar,
-          q2: 0, stOpen: false, stOpts: [], acs: [], prs: [] };
+          acs: [], prs: [] };
       }
       const D = all.filter(r => r.unidade === un), cnt = st => D.filter(r => r.status === st).length;
       const q = semAcento((s.seiQ || '').trim()), stSet = new Set(s.seiSt || []);
