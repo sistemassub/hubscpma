@@ -89,8 +89,15 @@ exibido abaixo do nome. Os testes usam um organograma fictício (`testes/organog
 - **Backup**: em Usuários, o botão **Backup** (só administradores) baixa um arquivo `.json` com todas as tabelas do Hub (função `agenda_admin_backup`) e a lista de arquivos. O banco de horas entra só para quem pode vê-lo. Os PDFs e as fotos não vão no arquivo, só a lista deles. Faça um backup por mês e guarde em local seguro, porque o arquivo contém CPF e outros dados pessoais.
 
 ## Processos SEI (Gestão)
-- Aba **Processos SEI** no menu (grupo Gestão). **Editam** os usuários da tabela `processos_sei_acesso` (giovanna.cintra, otavio.cintra e luciana.vsilva). **Só visualizam** os demais da SMA, GEMONIT e GAPPP. As outras unidades não veem a aba.
-- Dados na tabela `processos_sei`, uma linha por processo e por unidade (SMA, GAPPP, GEMONIT). O número não se repete dentro da mesma unidade ("Processo já existente na unidade"), mas pode estar cadastrado em mais de uma.
-- **Importar planilha** (.xlsx, .xls ou .csv): o Hub acha as colunas pelo cabeçalho, mostra um resumo e só grava depois da confirmação. Processo que já existe na unidade é atualizado, sem duplicar.
+- Aba **Processos SEI** no menu (grupo Gestão). Quem vê e quem edita sai do banco: função `agenda_sei_acesso()` → `{ver, editar}` (unidades).
+  - **Grupos** (`processos_sei_grupos`): SMA = SMA, GAPPP, GEMONIT · SUPLAN = SUPLAN, GEPLAN, GPMLP. Quem é de uma unidade do grupo **vê** o grupo inteiro, desde que o grupo esteja `liberado`.
+  - **Editores** (`processos_sei_acesso`): giovanna.cintra = TODOS (vê e edita tudo, mesmo grupo não liberado); otavio.cintra e luciana.vsilva = SMA; simone.jorge = SUPLAN.
+  - Para ligar a SUPLAN para a equipe: `update processos_sei_grupos set liberado = true where grupo = 'SUPLAN';`
+- Dados na tabela `processos_sei`. Chave única: unidade + lista + número.
+  - **Modelo SMA** (SMA, GAPPP, GEMONIT; `lista` vazia): status Atividade / Em Aberto / Monitorar / Concluído, prioridade, prazo, acompanhamento especial.
+  - **Modelo SUPLAN** (SUPLAN, GEPLAN, GPMLP): sub-abas **Recebidos** e **Emitidos** (`lista`), situação Pendente / Concluído (OK), colunas O que fazer?, Atribuído/encaminhado à, Data envio, Observação, Bloco interno. O mesmo número pode estar uma vez em Recebidos e outra em Emitidos.
+  - "Processo já existente na unidade" aparece quando o número já está na mesma unidade (e, na SUPLAN, na mesma lista).
+- **Abrir no SEI** (painel do processo): usa o campo opcional "Link do processo no SEI" (`sei_url`); sem link, copia o número e abre o SEI para colar na pesquisa rápida.
+- **Importar planilha** (.xlsx, .xls ou .csv): o Hub acha as colunas pelo cabeçalho, mostra um resumo e só grava depois da confirmação. Processo que já existe é atualizado, sem duplicar. Na SUPLAN, as abas "Recebidos" e "Emitidos" vão para a lista certa; "xxx" vira vazio e "OK" em Concluído? marca como concluído.
 - **Excel** e **PDF** baixam a lista com os filtros que estiverem aplicados.
 - Teste: `XLSX_JS=<xlsx.full.min.js> node fonte/testes/sei.js index.html <pasta-de-fotos>` (pacote `xlsx@0.18.5`).

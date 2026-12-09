@@ -59,7 +59,15 @@ const carregarPdfjs = () => _pdfjs || (_pdfjs = (async () => {
 const PT_MESES = { janeiro: 1, fevereiro: 2, 'março': 3, marco: 3, abril: 4, maio: 5, junho: 6, julho: 7, agosto: 8, setembro: 9, outubro: 10, novembro: 11, dezembro: 12 };
 // ===== Processos SEI (Gestão) =====
 const XLSX_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
-const SEI_UNIDS = ['SMA', 'GAPPP', 'GEMONIT'];
+const SEI_UNIDS = ['SMA', 'GAPPP', 'GEMONIT', 'SUPLAN', 'GEPLAN', 'GPMLP']; // ordem das abas (grupo SMA primeiro)
+const SEI_SUP = ['SUPLAN', 'GEPLAN', 'GPMLP']; // unidades no modelo SUPLAN (Recebidos / Emitidos)
+const seiSupM = u => SEI_SUP.includes(u);
+const SEI_SS = { 'Pendente': ['#f5c518', '#fdf1c4', '#7a5d00'], 'Concluído': ['#57a832', '#e3f4d9', '#2f6b14'] };
+const SEI_ABAS = { Recebidos: ['Data rec.', 'Data de recebimento', 'Recebido', 'Processos que chegaram à unidade'], Emitidos: ['Data em.', 'Data de emissão', 'Emitido', 'Processos abertos pela unidade'] };
+const SEI_CAMPOS_SUP = [['saida', /envio/], ['entrada', /receb|emiss|^data/], ['o_que_fazer', /fazer/], ['atribuido', /atribu|encaminh/], ['observacao', /observ|^obs/], ['bloco', /bloco/],
+  ['ok', /conclu|^ok|situa|status/], ['interessado', /interess|demand/], ['assunto', /assunto|objeto|descri/], ['numero', /processo|numero|^n\W{0,2}$|sei/]];
+const SEI_ROTULO_SUP = { numero: 'Processo', assunto: 'Assunto', interessado: 'Interessado/demandante', entrada: 'Data rec./emissão', o_que_fazer: 'O que fazer?', atribuido: 'Atribuído/encaminhado à', saida: 'Data de envio', observacao: 'Observação', bloco: 'Bloco interno', ok: 'Concluído?' };
+const seiTxt = v => { const t = String(v instanceof Date ? '' : v == null ? '' : v).trim(); return /^x{2,}$/i.test(t) ? '' : t; };
 const SEI_ST = { 'Atividade': ['#e02424', '#fde0e0', '#b42318'], 'Em Aberto': ['#f5c518', '#fdf1c4', '#7a5d00'], 'Monitorar': ['#00b0f0', '#dcf4fd', '#00739e'], 'Concluído': ['#122019', '#e9ecea', '#122019'] };
 const SEI_ORDEM = ['Atividade', 'Em Aberto', 'Monitorar', 'Concluído'];
 const SEI_PR = { 'Alta': '#b42318', 'Média': '#9a6b00', 'Baixa': '#5f6b65' };
@@ -266,7 +274,7 @@ class Component extends DCLogic {
     me: null, users: [], colTab: 'lista', cpList: [], cpLoaded: false, cpEdit: null, cpQ: '', cpCol: '', cpBusy: false, portList: [], portLoaded: false, portEdit: null, portQ: '', portBusy: false, feriasScope: {}, hier: {}, rsvpEdit: '', prazos: [], pzOff: lsGet('hub-pz-off', []), pfUtil: lsGet('hub-pz-pf', true), pzEdit: null, bh: { lanc: [], areas: {}, editores: [] }, bhOpen: '', bhIn: {},
     online: false, connecting: true, busy: false, backendProblem: '', publicProfiles: {}, presencas: {}, presencaCounts: {}, myNextId: '', myNextDone: false,
     notifs: [], notifOpen: false, toast: null, toastErr: false, saving: false, uEdit: null, myPat: null, publicByUser: {}, convEv: {}, presencaQuem: {}, np1: '', np2: '', pwBusy: false, usrTab: 'usuarios', patItens: [], patLoaded: false, patEdit: null, patQ: '', personAdm: {}, resetInfo: null, colItens: [], colLoaded: false, colQ: '', colPessoa: '', colMine: false, colEdit: null,
-    seiOk: false, seiEd: false, seiList: [], seiLoaded: false, seiUn: 'SMA', seiSt: ['Atividade', 'Em Aberto', 'Monitorar'], seiLate: false, seiQ: '', seiPr: '', seiAc: '', seiSort: 'entrada', seiDir: -1, seiStOpen: false, seiVer: null, seiEdit: null, seiImp: null, seiBusy: false,
+    seiOk: false, seiEd: false, seiAc2: { ver: [], editar: [] }, seiList: [], seiLoaded: false, seiUn: 'SMA', seiLista: 'Recebidos', seiSit: 'Pendente', seiOnde: '', seiAt: '', seiBl: '', seiSt: ['Atividade', 'Em Aberto', 'Monitorar'], seiLate: false, seiQ: '', seiPr: '', seiAc: '', seiSort: 'entrada', seiDir: -1, seiStOpen: false, seiVer: null, seiEdit: null, seiImp: null, seiBusy: false,
     docPastas: [], docArqs: [], docLoaded: false, docPasta: null, docQ: '', docBusy: false, docFolderEdit: null, docFileEdit: null, docLinkEdit: null };
 
   componentDidMount() {
@@ -594,7 +602,7 @@ class Component extends DCLogic {
     const sb = this.sb(); if (sb) sb.auth.signOut().catch(() => {});
     try { sessionStorage.removeItem('hubscpma.alive'); } catch (e) {}
     this.clearOrgContacts();
-    this.setState({ logged: false, me: null, users: [], events: [], notifs: [], myNextId: '', myNextDone: false, lu: '', lp: '', lp2: '', lstep: 'login', lmsg: '', busy: false, modal: false, viewId: null, person: null, notifOpen: false, seiOk: false, seiEd: false, seiList: [], seiLoaded: false, seiVer: null, seiEdit: null, seiImp: null });
+    this.setState({ logged: false, me: null, users: [], events: [], notifs: [], myNextId: '', myNextDone: false, lu: '', lp: '', lp2: '', lstep: 'login', lmsg: '', busy: false, modal: false, viewId: null, person: null, notifOpen: false, seiOk: false, seiEd: false, seiAc2: { ver: [], editar: [] }, seiList: [], seiLoaded: false, seiVer: null, seiEdit: null, seiImp: null });
   }
 
   // ===== Permissões =====
@@ -669,10 +677,13 @@ class Component extends DCLogic {
   }
   // ===== Processos SEI =====
   async loadSeiAcesso() {
-    try { const [a, b] = await Promise.all([this.sb().rpc('agenda_sei_ok'), this.sb().rpc('agenda_sei_editor')]); if (a.error) throw a.error;
-      this.setState({ seiOk: a.data === true, seiEd: a.data === true && b.data === true }); }
-    catch (e) { console.warn('[Hub] Erro ao verificar acesso aos processos SEI:', errMsg(e)); this.setState({ seiOk: false, seiEd: false }); }
+    try { const { data, error } = await this.sb().rpc('agenda_sei_acesso'); if (error) throw error;
+      const ord = L => SEI_UNIDS.filter(u => (L || []).includes(u)).concat((L || []).filter(u => !SEI_UNIDS.includes(u)));
+      const ver = ord(data && data.ver), editar = ord(data && data.editar);
+      this.setState(st => ({ seiAc2: { ver, editar }, seiOk: ver.length > 0, seiEd: editar.length > 0, seiUn: ver.includes(st.seiUn) ? st.seiUn : (ver[0] || 'SMA') })); }
+    catch (e) { console.warn('[Hub] Erro ao verificar acesso aos processos SEI:', errMsg(e)); this.setState({ seiOk: false, seiEd: false, seiAc2: { ver: [], editar: [] } }); }
   }
+  seiPode(u) { return (this.state.seiAc2.editar || []).includes(u); }
   async loadSei() {
     try {
       const L = []; let de = 0;
@@ -680,27 +691,31 @@ class Component extends DCLogic {
       this.setState({ seiList: L, seiLoaded: true });
     } catch (e) { console.warn('[Hub] Erro ao carregar processos SEI:', errMsg(e)); this.setState({ seiLoaded: true }); this.notify('Não foi possível carregar os processos: ' + errMsg(e), true); }
   }
-  seiNovo() { if (!this.state.seiEd) return; this.setState({ seiVer: null, seiEdit: { id: null, unidade: this.state.seiUn, numero: '', entrada: todayIso(), assunto: '', interessado: '', prioridade: 'Média', prazo: '', prazo_obs: '', saida: '', atribuido: '', status: 'Em Aberto', acompanhamento: '', conf: false } }); }
-  seiEditar(r) { if (!this.state.seiEd) return; this.setState({ seiVer: null, seiEdit: { ...r, entrada: r.entrada || '', prazo: r.prazo || '', saida: r.saida || '', conf: false } }); }
+  seiNovo() { const s = this.state, un = this.seiPode(s.seiUn) ? s.seiUn : (s.seiAc2.editar || [])[0]; if (!un) return;
+    this.setState({ seiVer: null, seiEdit: { id: null, unidade: un, lista: seiSupM(un) ? s.seiLista : '', numero: '', entrada: todayIso(), assunto: '', interessado: '', prioridade: seiSupM(un) ? '' : 'Média', prazo: '', prazo_obs: '', saida: '', atribuido: '',
+      status: seiSupM(un) ? 'Pendente' : 'Em Aberto', acompanhamento: '', o_que_fazer: '', observacao: '', bloco: '', sei_url: '', conf: false } }); }
+  seiEditar(r) { if (!this.seiPode(r.unidade)) return; this.setState({ seiVer: null, seiEdit: { ...r, lista: r.lista || '', entrada: r.entrada || '', prazo: r.prazo || '', saida: r.saida || '', o_que_fazer: r.o_que_fazer || '', observacao: r.observacao || '', bloco: r.bloco || '', sei_url: r.sei_url || '', conf: false } }); }
   async seiSalvar() {
-    const f = this.state.seiEdit; if (!f || this.state.seiBusy || !this.state.seiEd) return;
-    const numero = String(f.numero || '').trim(), assunto = String(f.assunto || '').trim();
+    const f = this.state.seiEdit; if (!f || this.state.seiBusy || !this.seiPode(f.unidade)) return;
+    const numero = String(f.numero || '').trim(), assunto = String(f.assunto || '').trim(), sup = seiSupM(f.unidade), lista = sup ? (SEI_ABAS[f.lista] ? f.lista : 'Recebidos') : '';
     if (!numero) return this.notify('Informe o número do processo.', true);
     if (!assunto) return this.notify('Informe o assunto.', true);
-    const dup = this.state.seiList.find(r => r.unidade === f.unidade && r.numero === numero && r.id !== f.id);
-    if (dup) return this.notify('Processo já existente na unidade (' + f.unidade + ').', true);
-    const row = { unidade: f.unidade, numero, assunto, entrada: f.entrada || null, interessado: (f.interessado || '').trim(), prioridade: f.prioridade || '', prazo: f.prazo || null, prazo_obs: f.prazo ? '' : (f.prazo_obs || '').trim(),
-      saida: f.saida || null, atribuido: (f.atribuido || '').trim(), status: f.status || 'Em Aberto', acompanhamento: (f.acompanhamento || '').trim() };
+    const url = toUrl(f.sei_url); if (String(f.sei_url || '').trim() && !url) return this.notify('O link do SEI precisa ser um endereço da internet (http:// ou https://).', true);
+    const dup = this.state.seiList.find(r => r.unidade === f.unidade && (r.lista || '') === lista && r.numero === numero && r.id !== f.id);
+    if (dup) return this.notify('Processo já existente na unidade (' + f.unidade + (lista ? ' · ' + lista : '') + ').', true);
+    const status = sup ? (f.status === 'Concluído' ? 'Concluído' : 'Pendente') : (SEI_ORDEM.includes(f.status) ? f.status : 'Em Aberto');
+    const row = { unidade: f.unidade, lista, numero, assunto, entrada: f.entrada || null, interessado: (f.interessado || '').trim(), prioridade: sup ? (f.prioridade || '') : (f.prioridade || ''), prazo: f.prazo || null, prazo_obs: f.prazo ? '' : (f.prazo_obs || '').trim(),
+      saida: f.saida || null, atribuido: (f.atribuido || '').trim(), status, acompanhamento: (f.acompanhamento || '').trim(), o_que_fazer: (f.o_que_fazer || '').trim(), observacao: (f.observacao || '').trim(), bloco: (f.bloco || '').trim(), sei_url: url };
     this.setState({ seiBusy: true });
     try {
       const q = f.id ? this.sb().from('processos_sei').update(row).eq('id', f.id) : this.sb().from('processos_sei').insert(row);
       const { error } = await q; if (error) throw error;
-      this.setState({ seiEdit: null, seiUn: f.unidade }); await this.loadSei(); this.notify(f.id ? 'Processo atualizado.' : 'Processo cadastrado.');
+      this.setState({ seiEdit: null, seiUn: f.unidade, ...(lista ? { seiLista: lista } : {}) }); await this.loadSei(); this.notify(f.id ? 'Processo atualizado.' : 'Processo cadastrado.');
     } catch (e) { console.warn('[Hub] Erro ao salvar processo:', e); this.notify('Não foi possível salvar: ' + errMsg(e), true); }
     this.setState({ seiBusy: false });
   }
   async seiExcluir() {
-    const f = this.state.seiEdit; if (!f || !f.id) return;
+    const f = this.state.seiEdit; if (!f || !f.id || !this.seiPode(f.unidade)) return;
     if (!f.conf) return this.setState({ seiEdit: { ...f, conf: true } });
     try { const { error } = await this.sb().from('processos_sei').delete().eq('id', f.id); if (error) throw error;
       this.setState({ seiEdit: null }); await this.loadSei(); this.notify('Processo excluído.'); }
@@ -713,6 +728,7 @@ class Component extends DCLogic {
     try {
       if (!window.XLSX) await carregarScript(XLSX_URL);
       const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+      if (seiSupM(imp.unidade)) return this.seiLerSup(wb, imp);
       let melhor = null;
       wb.SheetNames.forEach(nome => {
         const linhas = XLSX.utils.sheet_to_json(wb.Sheets[nome], { header: 1, raw: true, defval: '' });
@@ -735,13 +751,13 @@ class Component extends DCLogic {
         const prazoBruto = pega(l, 'prazo'), prazo = seiData(prazoBruto), saida = seiData(pega(l, 'saida'));
         let st = seiStatus(pega(l, 'status'), saida); if (!st) { semStatus.push(String(pega(l, 'status'))); st = 'Em Aberto'; }
         if (vistos[n]) repetidos++;
-        vistos[n] = { unidade: imp.unidade, numero: n, entrada: seiData(pega(l, 'entrada')) || null, assunto: String(pega(l, 'assunto') || '').trim(), interessado: String(pega(l, 'interessado') || '').trim(),
+        vistos[n] = { unidade: imp.unidade, lista: '', numero: n, entrada: seiData(pega(l, 'entrada')) || null, assunto: String(pega(l, 'assunto') || '').trim(), interessado: String(pega(l, 'interessado') || '').trim(),
           prioridade: seiPrior(pega(l, 'prioridade')), prazo: prazo || null, prazo_obs: prazo ? '' : String(prazoBruto instanceof Date ? '' : prazoBruto || '').trim(), saida: saida || null,
-          atribuido: String(pega(l, 'atribuido') || '').trim(), status: st, acompanhamento: String(pega(l, 'acompanhamento') || '').trim() };
+          atribuido: String(pega(l, 'atribuido') || '').trim(), status: st, acompanhamento: String(pega(l, 'acompanhamento') || '').trim(), o_que_fazer: '', observacao: '', bloco: '' };
       });
       const rows = Object.values(vistos);
       if (!rows.length) throw new Error('Nenhum número de processo encontrado na coluna "' + melhor.cab[col.numero] + '".');
-      const existentes = new Set(this.state.seiList.filter(r => r.unidade === imp.unidade).map(r => r.numero));
+      const existentes = new Set(this.state.seiList.filter(r => r.unidade === imp.unidade && !r.lista).map(r => r.numero));
       const porSt = SEI_ORDEM.map(st => st + ': ' + rows.filter(r => r.status === st).length).join(' · ');
       const reconhecidas = Object.keys(SEI_ROTULO).filter(k => col[k] != null).map(k => SEI_ROTULO[k] + ' ← "' + String(melhor.cab[col[k]]).trim() + '"');
       const faltam = Object.keys(SEI_ROTULO).filter(k => col[k] == null).map(k => SEI_ROTULO[k]);
@@ -750,12 +766,50 @@ class Component extends DCLogic {
         porSt, reconhecidas, faltam, repetidos, semStatus: [...new Set(semStatus)].slice(0, 6), aba: melhor.nome } } } : null);
     } catch (e) { console.warn('[Hub] Erro ao ler planilha:', e); this._seiRows = null; this.setState(st => st.seiImp ? { seiImp: { ...st.seiImp, lendo: false, erro: errMsg(e) } } : null); }
   }
+  // Modelo SUPLAN: uma aba "Recebidos" e outra "Emitidos" (ou tudo na lista escolhida); "xxx" vira vazio; coluna "Concluído?" = OK
+  seiLerSup(wb, imp) {
+    const blocos = [];
+    wb.SheetNames.forEach(nome => {
+      const t = semAcento(nome), listaAba = /receb/.test(t) ? 'Recebidos' : /emit/.test(t) ? 'Emitidos' : '';
+      const linhas = XLSX.utils.sheet_to_json(wb.Sheets[nome], { header: 1, raw: true, defval: '' });
+      for (let h = 0; h < Math.min(20, linhas.length); h++) {
+        const col = {}, usados = new Set();
+        linhas[h].forEach((c, i) => { const t = semAcento(c).replace(/\s+/g, ' ').trim(); if (!t) return;
+          const m = SEI_CAMPOS_SUP.find(([k, re]) => !usados.has(k) && re.test(t)); if (m) { col[m[0]] = i; usados.add(m[0]); } });
+        if (col.numero == null || col.assunto == null) continue;
+        blocos.push({ nome, lista: listaAba, linhas, h, col, cab: linhas[h] }); break;
+      }
+    });
+    const comLista = blocos.filter(b => b.lista), usar = comLista.length ? comLista : blocos.sort((a, b) => b.linhas.length - a.linhas.length).slice(0, 1);
+    if (!usar.length) throw new Error('Não encontrei as colunas. A planilha precisa ter, no cabeçalho, pelo menos "Processo" e "Assunto".');
+    const vistos = {}; let repetidos = 0; const cols = {};
+    usar.forEach(b => { const lista = b.lista || (SEI_ABAS[imp.lista] ? imp.lista : 'Recebidos'), pega = (l, k) => b.col[k] == null ? '' : l[b.col[k]];
+      Object.keys(b.col).forEach(k => { cols[k] = cols[k] || String(b.cab[b.col[k]]).trim(); });
+      b.linhas.slice(b.h + 1).forEach(l => {
+        let n = pega(l, 'numero'); n = typeof n === 'number' ? n.toFixed(0) : String(n || '').replace(/\s+/g, '').trim();
+        if (!/\d{5}/.test(n)) return;
+        const ok = semAcento(seiTxt(pega(l, 'ok'))), o = seiTxt(pega(l, 'o_que_fazer')), entrada = seiData(pega(l, 'entrada'));
+        const key = lista + '|' + n; if (vistos[key]) repetidos++;
+        vistos[key] = { unidade: imp.unidade, lista, numero: n, entrada: entrada || null, assunto: seiTxt(pega(l, 'assunto')), interessado: seiTxt(pega(l, 'interessado')), prioridade: '', prazo: null,
+          prazo_obs: !entrada && /mes/.test(semAcento(o)) ? 'mensal' : '', saida: seiData(pega(l, 'saida')) || null, atribuido: seiTxt(pega(l, 'atribuido')),
+          status: /^(ok|sim|s|x|conclu)/.test(ok) ? 'Concluído' : 'Pendente', acompanhamento: '', o_que_fazer: o, observacao: seiTxt(pega(l, 'observacao')), bloco: seiTxt(pega(l, 'bloco')) };
+      }); });
+    const rows = Object.values(vistos);
+    if (!rows.length) throw new Error('Nenhum número de processo encontrado na planilha.');
+    const existentes = new Set(this.state.seiList.filter(r => r.unidade === imp.unidade).map(r => (r.lista || '') + '|' + r.numero));
+    const porSt = ['Recebidos', 'Emitidos'].map(li => li + ': ' + rows.filter(r => r.lista === li).length).join(' · ') + ' · Pendentes: ' + rows.filter(r => r.status === 'Pendente').length + ' · Concluídos: ' + rows.filter(r => r.status === 'Concluído').length;
+    const reconhecidas = Object.keys(SEI_ROTULO_SUP).filter(k => cols[k]).map(k => SEI_ROTULO_SUP[k] + ' ← "' + cols[k] + '"');
+    const faltam = Object.keys(SEI_ROTULO_SUP).filter(k => !cols[k]).map(k => SEI_ROTULO_SUP[k]);
+    this._seiRows = rows;
+    this.setState(st => st.seiImp ? { seiImp: { ...st.seiImp, lendo: false, res: { total: rows.length, novos: rows.filter(r => !existentes.has(r.lista + '|' + r.numero)).length, atualiza: rows.filter(r => existentes.has(r.lista + '|' + r.numero)).length,
+      porSt, reconhecidas, faltam, repetidos, semStatus: [], aba: usar.map(b => b.nome).join('” e “') } } } : null);
+  }
   async seiImportar() {
-    const imp = this.state.seiImp, rows = this._seiRows; if (!this.state.seiEd || !imp || !rows || !rows.length || this.state.seiBusy) return;
+    const imp = this.state.seiImp, rows = this._seiRows; if (!this.seiPode(imp && imp.unidade) || !imp || !rows || !rows.length || this.state.seiBusy) return;
     this.setState({ seiBusy: true });
     try {
       for (let i = 0; i < rows.length; i += 200) {
-        const { error } = await this.sb().from('processos_sei').upsert(rows.slice(i, i + 200), { onConflict: 'unidade,numero' }); if (error) throw error;
+        const { error } = await this.sb().from('processos_sei').upsert(rows.slice(i, i + 200), { onConflict: 'unidade,lista,numero' }); if (error) throw error;
       }
       this._seiRows = null; this.setState({ seiImp: null, seiUn: imp.unidade }); await this.loadSei();
       this.notify(rows.length + ' processo(s) da ' + imp.unidade + ' importado(s).');
@@ -1897,8 +1951,48 @@ class Component extends DCLogic {
     // ===== Processos SEI =====
     if (s.seiOk && s.view === 'sei' && !s.seiLoaded && !this._seiLoading) { this._seiLoading = true; this.loadSei().finally(() => { this._seiLoading = false; }); }
     const seiV = (() => {
-      const all = s.seiList || [], un = s.seiUn, D = all.filter(r => r.unidade === un), cnt = st => D.filter(r => r.status === st).length;
-      const unids = [...new Set([...SEI_UNIDS, ...all.map(r => r.unidade)])];
+      const all = s.seiList || [], ver = (s.seiAc2 && s.seiAc2.ver) || [], un = ver.includes(s.seiUn) ? s.seiUn : (ver[0] || s.seiUn), pode = this.seiPode(un);
+      const tabs = ver.map(u => { const on = u === un, n = all.filter(r => r.unidade === u).length; return { name: u, n: n ? String(n) : 'vazia', pick: () => this.setState({ seiUn: u, seiAc: '', seiAt: '', seiBl: '', seiOnde: '', seiStOpen: false }), bg: on ? '#1f9d4c' : 'transparent', fg: on ? '#fff' : '#3d4943', fw: on ? '600' : '500', nBg: on ? '#ffffff33' : '#e4e8e6' }; });
+      const importar = () => { this._seiRows = null; this.setState({ seiImp: { unidade: un, lista: s.seiLista, lendo: false, res: null, erro: '', arquivo: '' } }); };
+      if (seiSupM(un)) {
+        const li = SEI_ABAS[s.seiLista] ? s.seiLista : 'Recebidos', ab = SEI_ABAS[li], U = all.filter(r => r.unidade === un), D = U.filter(r => r.lista === li);
+        const pend = r => r.status !== 'Concluído', aqui = r => new RegExp('^' + un + '\\b').test(r.atribuido || '');
+        const q = semAcento((s.seiQ || '').trim()), sit = s.seiSit || '';
+        const valor = (r, k) => k === 'status' ? (pend(r) ? 0 : 1) : ['entrada', 'saida'].includes(k) ? (r[k] || (s.seiDir > 0 ? '9999' : '0000')) : semAcento(r[k]);
+        const L = D.filter(r => (!sit || (sit === 'Pendente' ? pend(r) : !pend(r))) && (!s.seiOnde || (s.seiOnde === 'aqui' ? aqui(r) : !aqui(r)))
+          && (!q || semAcento([r.numero, r.assunto, r.interessado, r.atribuido, r.o_que_fazer, r.observacao, r.bloco].join(' ')).includes(q)) && (!s.seiAt || r.atribuido === s.seiAt) && (!s.seiBl || r.bloco === s.seiBl))
+          .sort((a, b) => { const x = valor(a, s.seiSort), y = valor(b, s.seiSort); return (x < y ? -1 : x > y ? 1 : 0) * s.seiDir || String(b.entrada || '').localeCompare(String(a.entrada || '')); });
+        const P = D.filter(pend), uniq = k => [...new Set(D.map(r => r[k]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt'));
+        const nP = U.filter(r => r.lista === 'Recebidos' && pend(r)).length, nE = U.filter(r => r.lista === 'Emitidos' && pend(r)).length, tot = nP + nE;
+        const head = ['Processo', 'Assunto', 'Interessado/demandante', ab[1], 'O que fazer?', 'Atribuído / encaminhado à', 'Data de envio', 'Observação', 'Bloco interno', 'Concluído?', 'Lista', 'Unidade'];
+        const linhas = () => L.map(r => [r.numero, r.assunto, r.interessado, seiFd(r.entrada, true) || r.prazo_obs, r.o_que_fazer, r.atribuido, seiFd(r.saida, true), r.observacao, r.bloco, pend(r) ? '' : 'OK', r.lista, r.unidade]);
+        const chips = [s.seiQ && 'busca “' + s.seiQ.trim() + '”', s.seiAt && 'atribuído: ' + s.seiAt, s.seiBl && 'bloco: ' + s.seiBl, s.seiOnde && (s.seiOnde === 'aqui' ? 'pendentes na ' + un : 'pendentes em outras gerências')].filter(Boolean);
+        const filtroTxt = [li, sit ? (sit === 'Pendente' ? 'pendentes' : 'concluídos') : 'todas as situações', ...chips].join(' · ');
+        const cols = [['assunto', 'Processo e assunto'], ['entrada', ab[0]], ['o_que_fazer', 'O que fazer?'], ['atribuido', 'Atribuído / encaminhado à'], ['saida', 'Data envio'], ['bloco', 'Bloco interno'], ['status', 'Concluído?']];
+        const pad = () => this.setState({ seiSit: 'Pendente', seiOnde: '', seiQ: '', seiAt: '', seiBl: '' });
+        return { sup: true, sma: false, tabs, loading: !s.seiLoaded,
+          summary: un + ' · ' + tot + ' processo' + (tot === 1 ? '' : 's') + ' pendente' + (tot === 1 ? '' : 's') + ' · ' + nP + ' recebido' + (nP === 1 ? '' : 's') + ' e ' + nE + ' emitido' + (nE === 1 ? '' : 's'),
+          subs: Object.keys(SEI_ABAS).map(k => { const on = k === li, n = U.filter(r => r.lista === k && pend(r)).length; return { name: k, n: String(n), t: SEI_ABAS[k][3], pick: () => this.setState({ seiLista: k, seiAt: '', seiBl: '', seiOnde: '' }), bg: on ? '#0b3d7a' : '#fff', fg: on ? '#fff' : '#3d4943', bd: on ? '#0b3d7a' : '#e4e8e6', nBg: on ? '#ffffff33' : '#fdf1c4', nFg: on ? '#fff' : '#7a5d00' }; }),
+          stats: [[P.length, 'pendentes', 'em ' + li.toLowerCase(), 'ph-hourglass-medium', '#d4a800', 'Pendente', ''], [P.filter(aqui).length, 'pendentes na ' + un, 'atribuídos à própria unidade', 'ph-buildings', '#0b4f9c', 'Pendente', 'aqui'],
+            [P.filter(r => !aqui(r)).length, 'pendentes em outras gerências', 'encaminhados a outras unidades', 'ph-arrow-square-out', '#00739e', 'Pendente', 'fora'], [D.length - P.length, 'concluídos', 'de ' + D.length + ' no total', 'ph-check-circle', '#57a832', 'Concluído', '']]
+            .map(([v, l, t, ic, c, si, on]) => ({ v: String(v), l, t, icon: 'ph-duotone ' + ic, c, pick: () => this.setState({ seiSit: si, seiOnde: on }) })),
+          q: s.seiQ, setQ: e => this.setState({ seiQ: e.target.value }), sit, setSit: e => this.setState({ seiSit: e.target.value }),
+          at: s.seiAt, setAt: e => this.setState({ seiAt: e.target.value }), ats: uniq('atribuido').map(a => ({ a })), bl: s.seiBl, setBl: e => this.setState({ seiBl: e.target.value }), bls: uniq('bloco').map(a => ({ a })),
+          cols: cols.map(([k, l]) => { const on = s.seiSort === k; return { l, ar: on ? (s.seiDir > 0 ? '▲' : '▼') : '↕', arOp: on ? 1 : 0.35, cls: ['saida', 'bloco'].includes(k) ? 'hub-sei-hm' : '', pick: () => this.setState({ seiSort: k, seiDir: on ? -s.seiDir : (['entrada', 'saida'].includes(k) ? -1 : 1) }) }; }),
+          list: L.map(r => { const done = !pend(r), c = SEI_SS[done ? 'Concluído' : 'Pendente'];
+            return { numero: r.numero, assunto: r.assunto || '(sem assunto)', interessado: r.interessado, hasInt: !!r.interessado, entrada: seiFd(r.entrada) || r.prazo_obs || '—', saida: seiFd(r.saida) || '—',
+              o: r.o_que_fazer || '—', hasObs: !!r.observacao, obs: r.observacao, atribuido: r.atribuido || '—', bloco: r.bloco || '—', ok: done ? 'OK' : '—', c: c[0], okBg: done ? c[1] : 'transparent', okFg: done ? c[2] : '#b6bfba',
+              txt: done ? '#7a867f' : '#122019', fw: done ? '500' : '600', open: () => this.setState({ seiVer: r.id }),
+              copy: e => { e && e.stopPropagation && e.stopPropagation(); try { navigator.clipboard.writeText(r.numero).then(() => this.notify('Número copiado: ' + r.numero), () => this.notify('Não foi possível copiar.', true)); } catch (x) { this.notify('Não foi possível copiar.', true); } } }; }),
+          empty: !!s.seiLoaded && !L.length, emptyTxt: D.length ? 'Nenhum processo com esses filtros.' : 'Nenhum processo em ' + li + ' da ' + un + ' ainda.' + (pode ? ' Use “Importar planilha” ou “Novo processo”.' : ''),
+          info: L.length + ' de ' + D.length + ' processos', chips: chips.map(t => ({ t })), canReset: chips.length > 0 || sit !== 'Pendente', reset: pad,
+          hidHint: sit === 'Pendente' && D.length > P.length, hidTxt: (D.length - P.length) + ' concluídos ocultos · mostrar todos', showAll: () => this.setState({ seiSit: '', seiOnde: '' }),
+          excel: () => this.exportCsv('processos-sei-' + un.toLowerCase() + '-' + li.toLowerCase() + '-' + todayIso(), head, linhas()),
+          pdf: () => this.exportPdf('Processos SEI — ' + un + ' · ' + li, filtroTxt, [head[0], head[1], head[3], head[4], head[5], head[6], head[8], head[9]], linhas().map(x => [x[0], x[1], x[3], x[4] + (x[7] ? ' (' + x[7] + ')' : ''), x[5], x[6], x[8], x[9]])),
+          pode, soVer: !pode, novo: () => this.seiNovo(), importar,
+          q2: 0, stOpen: false, stOpts: [], acs: [], prs: [] };
+      }
+      const D = all.filter(r => r.unidade === un), cnt = st => D.filter(r => r.status === st).length;
       const q = semAcento((s.seiQ || '').trim()), stSet = new Set(s.seiSt || []);
       const valor = (r, k) => k === 'status' ? SEI_ORDEM.indexOf(r.status) : k === 'prioridade' ? ({ 'Alta': 0, 'Média': 1, 'Baixa': 2 }[r.prioridade] ?? 9)
         : ['entrada', 'prazo', 'saida'].includes(k) ? (r[k] || (s.seiDir > 0 ? '9999' : '0000')) : semAcento(r[k]);
@@ -1916,7 +2010,7 @@ class Component extends DCLogic {
       const quick = [[SEI_ORDEM.slice(0, 2), false], [['Monitorar'], false], [[], true], [['Concluído'], false]];
       return {
         loading: !s.seiLoaded, summary: un + ' · ' + abertos + ' processo' + (abertos === 1 ? '' : 's') + ' aberto' + (abertos === 1 ? '' : 's') + ' · ' + cnt('Monitorar') + ' em monitoramento',
-        tabs: unids.map(u => { const on = u === un, n = all.filter(r => r.unidade === u).length; return { name: u, n: n ? String(n) : 'vazia', pick: () => this.setState({ seiUn: u, seiAc: '', seiStOpen: false }), bg: on ? '#1f9d4c' : 'transparent', fg: on ? '#fff' : '#3d4943', fw: on ? '600' : '500', nBg: on ? '#ffffff33' : '#e4e8e6' }; }),
+        tabs, sup: false, sma: true, subs: [],
         stats: [[abertos, 'processos abertos', 'Atividade + Em aberto', 'ph-folder-open', '#e02424'], [cnt('Monitorar'), 'em monitoramento', '', 'ph-eye', '#00b0f0'], [nLate, 'com prazo vencido', 'abertos ou em monitoramento', 'ph-alarm', '#b42318'], [cnt('Concluído'), 'concluídos', 'de ' + D.length + ' no total', 'ph-check-circle', '#122019']]
           .map(([v, l, t, ic, c], i) => ({ v: String(v), l, t, icon: 'ph-duotone ' + ic, c, pick: () => this.setState({ seiSt: quick[i][0], seiLate: quick[i][1] }) })),
         q: s.seiQ, setQ: e => this.setState({ seiQ: e.target.value }), pr: s.seiPr, setPr: e => this.setState({ seiPr: e.target.value }), ac: s.seiAc, setAc: e => this.setState({ seiAc: e.target.value }),
@@ -1932,33 +2026,49 @@ class Component extends DCLogic {
             late, prazoC: late ? '#b42318' : 'inherit', prazoW: late ? '600' : '400', txt: done ? '#7a867f' : '#122019', fw: done ? '500' : '600',
             open: () => this.setState({ seiVer: r.id }),
             copy: e => { e && e.stopPropagation && e.stopPropagation(); try { navigator.clipboard.writeText(r.numero).then(() => this.notify('Número copiado: ' + r.numero), () => this.notify('Não foi possível copiar.', true)); } catch (x) { this.notify('Não foi possível copiar.', true); } } }; }),
-        empty: !!s.seiLoaded && !L.length, emptyTxt: D.length ? 'Nenhum processo com esses filtros.' : 'Nenhum processo da ' + un + ' ainda.' + (s.seiEd ? ' Use “Importar planilha” ou “Novo processo”.' : ''),
+        empty: !!s.seiLoaded && !L.length, emptyTxt: D.length ? 'Nenhum processo com esses filtros.' : 'Nenhum processo da ' + un + ' ainda.' + (pode ? ' Use “Importar planilha” ou “Novo processo”.' : ''),
         info: L.length + ' de ' + D.length + ' processos', chips: chips.map(t => ({ t })), canReset: chips.length > 0 || stSet.size !== 3 || s.seiSt.includes('Concluído') || !!s.seiLate, reset: pad,
         hidHint: !stSet.has('Concluído') && !s.seiLate && cnt('Concluído') > 0, hidTxt: cnt('Concluído') + ' concluídos ocultos · mostrar todos', showAll: () => this.setState({ seiSt: SEI_ORDEM.slice(), seiLate: false }),
         excel: () => this.exportCsv('processos-sei-' + un.toLowerCase() + '-' + todayIso(), head, linhas()),
         pdf: () => this.exportPdf('Processos SEI — ' + un, filtroTxt, head.slice(0, 10), linhas().map(x => x.slice(0, 10))),
-        pode: !!s.seiEd, soVer: !s.seiEd, novo: () => this.seiNovo(), importar: () => { this._seiRows = null; this.setState({ seiImp: { unidade: un, lendo: false, res: null, erro: '', arquivo: '' } }); } };
+        pode, soVer: !pode, novo: () => this.seiNovo(), importar };
     })();
     const seiVerV = (() => { const r = s.seiVer != null && (s.seiList || []).find(x => x.id === s.seiVer); if (!r) return { open: false };
-      const c = SEI_ST[r.status] || SEI_ST['Concluído'], dias = r.entrada ? Math.round((new Date(TODAY + 'T12:00') - new Date(r.entrada + 'T12:00')) / 864e5) : null;
-      return { open: true, numero: r.numero, assunto: r.assunto || '(sem assunto)', status: r.status, c: c[0], stBg: c[1], stFg: c[2],
-        hasDias: seiAberto(r) && dias != null, dias: 'Na unidade há ' + dias + ' dia' + (dias === 1 ? '' : 's') + (seiAtrasado(r) ? ' · prazo vencido' : ''), diasC: seiAtrasado(r) ? '#b42318' : '#5f6b65',
-        kv: [['Interessado', r.interessado], ['Atribuído', r.atribuido], ['Prioridade', r.prioridade], ['Acompanhamento especial', r.acompanhamento], ['Entrada', seiFd(r.entrada, true)], ['Prazo', seiFd(r.prazo, true) || r.prazo_obs], ['Saída', seiFd(r.saida, true)], ['Unidade', r.unidade]].map(([k, v]) => ({ k, v: v || '—' })),
+      const sup = seiSupM(r.unidade), done = r.status === 'Concluído', c = sup ? SEI_SS[done ? 'Concluído' : 'Pendente'] : (SEI_ST[r.status] || SEI_ST['Concluído']);
+      const dias = r.entrada ? Math.round((new Date(TODAY + 'T12:00') - new Date(r.entrada + 'T12:00')) / 864e5) : null, ab = SEI_ABAS[r.lista] || SEI_ABAS.Recebidos;
+      const dTxt = (sup ? ab[2] + ' há ' : 'Na unidade há ') + dias + ' dia' + (dias === 1 ? '' : 's') + (!sup && seiAtrasado(r) ? ' · prazo vencido' : '');
+      const url = storableUrl(r.sei_url);
+      const kv = sup ? [['Interessado/demandante', r.interessado], ['Atribuído/encaminhado à', r.atribuido], ['O que fazer?', r.o_que_fazer], ['Observação', r.observacao], [ab[1], seiFd(r.entrada, true) || r.prazo_obs], ['Data de envio', seiFd(r.saida, true)], ['Bloco interno', r.bloco], ['Lista · unidade', r.lista + ' · ' + r.unidade]]
+        : [['Interessado', r.interessado], ['Atribuído', r.atribuido], ['Prioridade', r.prioridade], ['Acompanhamento especial', r.acompanhamento], ['Entrada', seiFd(r.entrada, true)], ['Prazo', seiFd(r.prazo, true) || r.prazo_obs], ['Saída', seiFd(r.saida, true)], ['Unidade', r.unidade]];
+      return { open: true, numero: r.numero, assunto: r.assunto || '(sem assunto)', status: sup ? (done ? 'Concluído' : 'Pendente') : r.status, c: c[0], stBg: c[1], stFg: c[2],
+        hasDias: (sup ? !done : seiAberto(r)) && dias != null, dias: dTxt, diasC: !sup && seiAtrasado(r) ? '#b42318' : '#5f6b65',
+        kv: kv.map(([k, v]) => ({ k, v: v || '—' })),
         quem: r.atualizado_por ? 'Última alteração: ' + r.atualizado_por + ' · ' + new Date(r.atualizado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : (r.criado_por ? 'Cadastrado por ' + r.criado_por : ''),
-        pode: !!s.seiEd, edit: () => this.seiEditar(r), close: () => this.setState({ seiVer: null }),
+        temUrl: !!url, url, semUrl: !url, seiTit: url ? 'Abrir o processo no SEI' : 'Copia o número e abre o SEI para você colar na pesquisa rápida',
+        abrirSei: () => { const ir = () => { window.open('https://sei.go.gov.br/', '_blank', 'noopener'); };
+          try { navigator.clipboard.writeText(r.numero).then(() => this.notify('Número copiado — cole na pesquisa rápida do SEI.'), () => this.notify('Abra a pesquisa rápida do SEI e informe o número ' + r.numero + '.')); } catch (x) { this.notify('Abra a pesquisa rápida do SEI e informe o número ' + r.numero + '.'); } ir(); },
+        pode: this.seiPode(r.unidade), edit: () => this.seiEditar(r), close: () => this.setState({ seiVer: null }),
         copy: () => { try { navigator.clipboard.writeText(r.numero).then(() => this.notify('Número copiado: ' + r.numero)); } catch (x) {} } }; })();
     const seiFV = (() => { const f = s.seiEdit; if (!f) return { open: false, e: {}, set: {} };
-      const set = {}; ['numero', 'entrada', 'assunto', 'interessado', 'prioridade', 'prazo', 'prazo_obs', 'saida', 'atribuido', 'status', 'acompanhamento', 'unidade'].forEach(k => { set[k] = e => { const v = e.target.value; this.setState(x => x.seiEdit ? { seiEdit: { ...x.seiEdit, [k]: v, conf: false } } : null); }; });
+      const sup = seiSupM(f.unidade), lista = sup ? (SEI_ABAS[f.lista] ? f.lista : 'Recebidos') : '', ab = SEI_ABAS[lista] || SEI_ABAS.Recebidos;
+      const set = {}; ['numero', 'entrada', 'assunto', 'interessado', 'prioridade', 'prazo', 'prazo_obs', 'saida', 'atribuido', 'status', 'acompanhamento', 'o_que_fazer', 'observacao', 'bloco', 'sei_url', 'lista'].forEach(k => { set[k] = e => { const v = e.target.value; this.setState(x => x.seiEdit ? { seiEdit: { ...x.seiEdit, [k]: v, conf: false } } : null); }; });
+      set.unidade = e => { const v = e.target.value; this.setState(x => { if (!x.seiEdit) return null; const g = x.seiEdit, ns = seiSupM(v);
+        return { seiEdit: { ...g, unidade: v, conf: false, lista: ns ? (SEI_ABAS[g.lista] ? g.lista : x.seiLista) : '', status: ns ? (g.status === 'Concluído' ? 'Concluído' : 'Pendente') : (SEI_ORDEM.includes(g.status) ? g.status : (g.status === 'Concluído' ? 'Concluído' : 'Em Aberto')) } }; }); };
       const opt = (lista, cur) => lista.map(v => ({ v, n: v || '—', sel: v === cur }));
-      const numN = String(f.numero || '').trim(), jaExiste = !!numN && (s.seiList || []).some(r => r.unidade === f.unidade && r.numero === numN && r.id !== f.id);
-      const outras = numN ? [...new Set((s.seiList || []).filter(r => r.numero === numN && r.unidade !== f.unidade).map(r => r.unidade))] : [];
-      return { open: true, e: f, set, jaExiste, dupTxt: 'Processo já existente na unidade (' + f.unidade + ').', temOutras: !jaExiste && outras.length > 0, outrasTxt: 'Também cadastrado na ' + outras.join(' e ') + ' (pode cadastrar aqui também).', numBorda: jaExiste ? '#b42318' : '#e4e8e6', title: f.id ? 'Editar processo · ' + f.unidade : 'Novo processo · ' + f.unidade,
-        unids: opt([...new Set([...SEI_UNIDS, f.unidade])], f.unidade), prs: opt(['Alta', 'Média', 'Baixa', ''], f.prioridade || ''), sts: opt(SEI_ORDEM, f.status),
-        acs: [...new Set((s.seiList || []).map(r => r.acompanhamento).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt')).map(a => ({ a })),
+      const numN = String(f.numero || '').trim(), mesma = r => r.unidade === f.unidade && (r.lista || '') === lista;
+      const jaExiste = !!numN && (s.seiList || []).some(r => mesma(r) && r.numero === numN && r.id !== f.id);
+      const outras = numN ? [...new Set((s.seiList || []).filter(r => r.numero === numN && !mesma(r) && r.id !== f.id).map(r => r.unidade + (r.lista ? ' · ' + r.lista : '')))] : [];
+      const editaveis = (s.seiAc2 && s.seiAc2.editar) || [], uniqU = k => [...new Set((s.seiList || []).filter(r => r.unidade === f.unidade).map(r => r[k]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt')).map(a => ({ a }));
+      return { open: true, e: f, set, sup, sma: !sup, jaExiste, dupTxt: 'Processo já existente na unidade (' + f.unidade + (lista ? ' · ' + lista : '') + ').', temOutras: !jaExiste && outras.length > 0, outrasTxt: 'Também cadastrado na ' + outras.join(' e ') + ' (pode cadastrar aqui também).', numBorda: jaExiste ? '#b42318' : '#e4e8e6',
+        title: (f.id ? 'Editar processo · ' : 'Novo processo · ') + f.unidade + (lista ? ' · ' + lista : ''),
+        unids: opt([...new Set([...editaveis, f.unidade])], f.unidade), listas: opt(Object.keys(SEI_ABAS), lista), dataLbl: ab[1], oks: [{ v: 'Pendente', n: 'Não', sel: f.status !== 'Concluído' }, { v: 'Concluído', n: 'Sim (OK)', sel: f.status === 'Concluído' }],
+        prs: opt(['Alta', 'Média', 'Baixa', ''], f.prioridade || ''), sts: opt(SEI_ORDEM, f.status),
+        acs: [...new Set((s.seiList || []).map(r => r.acompanhamento).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt')).map(a => ({ a })), ats: uniqU('atribuido'), bls: uniqU('bloco'),
         semPrazo: !f.prazo, canDel: !!f.id, delTxt: f.conf ? 'Confirmar exclusão' : 'Excluir', delBg: f.conf ? '#fbe1e1' : 'transparent',
         saveTxt: s.seiBusy ? 'Salvando…' : 'Salvar', save: () => this.seiSalvar(), del: () => this.seiExcluir(), close: () => this.setState({ seiEdit: null }) }; })();
-    const seiImpV = (() => { const m = s.seiImp; if (!m) return { open: false, res: {} }; const r = m.res;
-      return { open: true, unidade: m.unidade, unids: [...new Set([...SEI_UNIDS, m.unidade])].map(v => ({ v, sel: v === m.unidade })),
+    const seiImpV = (() => { const m = s.seiImp; if (!m) return { open: false, res: {} }; const r = m.res, sup = seiSupM(m.unidade);
+      return { open: true, unidade: m.unidade, unids: [...new Set([...((s.seiAc2 && s.seiAc2.editar) || []), m.unidade])].map(v => ({ v, sel: v === m.unidade })), sup, sma: !sup,
+        lista: SEI_ABAS[m.lista] ? m.lista : 'Recebidos', setLista: e => { const v = e.target.value; this._seiRows = null; this.setState(x => x.seiImp ? { seiImp: { ...x.seiImp, lista: v, res: null, erro: '', arquivo: '' } } : null); },
         setUn: e => { const v = e.target.value; this._seiRows = null; this.setState(x => x.seiImp ? { seiImp: { ...x.seiImp, unidade: v, res: null, erro: '', arquivo: '' } } : null); },
         pick: e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) this.seiLerPlanilha(f); },
         arquivo: m.arquivo || 'Nenhum arquivo escolhido', lendo: !!m.lendo, hasErro: !!m.erro, erro: m.erro, hasRes: !!r, res: r || {},

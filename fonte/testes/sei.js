@@ -10,12 +10,15 @@ let seq = 10;
 const proc = [
   { id: 1, unidade: 'SMA', numero: '202600004018824', entrada: mais(-30), assunto: 'Solicitação de autorização para participação em congresso', interessado: 'SMA', prioridade: 'Alta', prazo: mais(-2), prazo_obs: '', saida: null, atribuido: 'Fernanda', status: 'Atividade', acompanhamento: 'Daiany', atualizado_por: null, criado_por: 'ana.souza' },
   { id: 2, unidade: 'SMA', numero: '202117604002262', entrada: mais(-300), assunto: 'Formulário de submissão de proposta - Fundo Protege', interessado: 'SDR', prioridade: 'Baixa', prazo: null, prazo_obs: '', saida: mais(-200), atribuido: '', status: 'Concluído', acompanhamento: 'Fundo Protege', atualizado_por: null, criado_por: 'ana.souza' },
+  { id: 4, unidade: 'SUPLAN', lista: 'Recebidos', numero: '202600004093931', entrada: mais(-12), assunto: 'Contribuições para a Revista Planejamento e Futuro', interessado: 'CONSEPLAN', o_que_fazer: 'Aguardar análise da GEPLAN', observacao: 'Prazo interno 15/12', atribuido: 'GEPLAN · Ana', saida: null, bloco: 'Diversos 2026', status: 'Pendente', prioridade: '', prazo: null, prazo_obs: '', acompanhamento: '', criado_por: 'ana.souza' },
+  { id: 5, unidade: 'SUPLAN', lista: 'Recebidos', numero: '202600004100752', entrada: mais(-20), assunto: 'Resultado do Prêmio Compliance', interessado: 'CGE', o_que_fazer: 'Encaminhado e-mail', observacao: '', atribuido: 'SUPLAN · Simone', saida: mais(-18), bloco: 'Compliance', status: 'Concluído', prioridade: '', prazo: null, prazo_obs: '', acompanhamento: '', criado_por: 'ana.souza' },
+  { id: 6, unidade: 'SUPLAN', lista: 'Emitidos', numero: '202600004080233', entrada: mais(-40), assunto: 'Disposição de servidor', interessado: 'SUPLAN', o_que_fazer: 'Deixar o processo aguardando', observacao: '', atribuido: 'SUPLAN · Vagner', saida: null, bloco: 'Solicitações de Disposições', status: 'Pendente', prioridade: '', prazo: null, prazo_obs: '', acompanhamento: '', criado_por: 'ana.souza', sei_url: 'https://sei.go.gov.br/sei/controlador.php?acao=procedimento_trabalhar&id_procedimento=1' },
   { id: 3, unidade: 'SMA', numero: '202300005000111', entrada: mais(-10), assunto: 'Relatório mensal de acompanhamento', interessado: 'SEDS', prioridade: 'Média', prazo: null, prazo_obs: 'MENSAL', saida: null, atribuido: 'Nancy', status: 'Monitorar', acompanhamento: '', atualizado_por: null, criado_por: 'ana.souza' },
 ];
 const writes = [];
 (async () => {
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] }); const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error' && !/ERR_|Failed to load|WebSocket|net::/.test(m.text())) errors.push('console: ' + m.text()); });
@@ -29,8 +32,7 @@ const writes = [];
     if (p.startsWith('/auth/v1/token')) return json(sess);
     if (p.startsWith('/auth/v1/user')) return json(sess.user);
     if (p === '/rest/v1/rpc/agenda_login_status') return json([{ existe: true, senha_criada: true }]);
-    if (p === '/rest/v1/rpc/agenda_sei_ok') return json(true);
-    if (p === '/rest/v1/rpc/agenda_sei_editor') return json(!process.env.SEI_LEITOR);
+    if (p === '/rest/v1/rpc/agenda_sei_acesso') return json(process.env.SEI_LEITOR ? { ver: ['GEMONIT', 'SMA', 'GAPPP'], editar: [] } : { ver: ['SUPLAN', 'GEPLAN', 'GPMLP', 'SMA', 'GAPPP', 'GEMONIT'], editar: ['SMA', 'GAPPP', 'GEMONIT', 'SUPLAN', 'GEPLAN', 'GPMLP'] });
     if (p.startsWith('/rest/v1/rpc/')) return json([]);
     const table = p.replace('/rest/v1/', '');
     if (table === 'usuarios_autorizados') return json(users);
@@ -38,7 +40,7 @@ const writes = [];
       const body = req.postData() ? JSON.parse(req.postData()) : null, idq = +(u.searchParams.get('id') || '').replace('eq.', '');
       if (m === 'GET') return json(proc.slice().sort((a, b) => a.id - b.id));
       writes.push([m, u.search, body]);
-      if (m === 'POST') { (Array.isArray(body) ? body : [body]).forEach(r => { const ex = u.searchParams.get('on_conflict') && proc.find(x => x.unidade === r.unidade && x.numero === r.numero); if (ex) Object.assign(ex, r); else proc.push({ id: seq++, ...r }); }); return json([], 201); }
+      if (m === 'POST') { (Array.isArray(body) ? body : [body]).forEach(r => { const ex = u.searchParams.get('on_conflict') && proc.find(x => x.unidade === r.unidade && (x.lista || '') === (r.lista || '') && x.numero === r.numero); if (ex) Object.assign(ex, r); else proc.push({ id: seq++, ...r }); }); return json([], 201); }
       if (m === 'PATCH') { Object.assign(proc.find(x => x.id === idq), body, { atualizado_por: 'ana.souza', atualizado_em: new Date().toISOString() }); return json([]); }
       if (m === 'DELETE') { proc.splice(proc.findIndex(x => x.id === idq), 1); return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } }); }
     }
@@ -53,7 +55,7 @@ const writes = [];
   console.log('menu tem Processos SEI:', menu.includes('Processos SEI'));
   await page.locator('aside').first().hover(); await page.getByText('Processos SEI', { exact: true }).first().click(); await page.mouse.move(900, 400); await page.waitForTimeout(600);
   let t = await page.locator('body').innerText();
-  console.log('resumo:', /SMA · 1 processo aberto · 1 em monitoramento/.test(t), '| abas:', ['SMA', 'GAPPP', 'GEMONIT'].every(x => t.includes(x)));
+  console.log('resumo:', /SMA · 1 processo aberto · 1 em monitoramento/.test(t), '| abas:', ['SMA', 'GAPPP', 'GEMONIT'].every(x => t.includes(x)), '| SUPLAN visível:', /SUPLAN\s*\d/.test(t), '| ordem SMA primeiro:', t.indexOf('GEMONIT') < t.indexOf('GPMLP') || !t.includes('GPMLP'));
   console.log('padrão esconde concluídos:', !t.includes('Fundo Protege - ') && !t.includes('Formulário de submissão') && t.includes('1 concluídos ocultos'));
   console.log('prazo MENSAL aparece:', t.includes('MENSAL'));
   await shot('sei-01-lista');
@@ -142,6 +144,63 @@ const writes = [];
   await page.getByText('Revisão do PPA').first().click(); await page.waitForTimeout(200); await page.getByRole('button', { name: /Editar/ }).last().click(); await page.waitForTimeout(200);
   await page.getByRole('button', { name: 'Excluir', exact: true }).click(); await page.getByRole('button', { name: 'Confirmar exclusão' }).click(); await page.waitForTimeout(400);
   console.log('excluiu:', writes.filter(w => w[0] === 'DELETE').length === 1, proc.length);
+  // ===== SUPLAN (Recebidos / Emitidos) =====
+  await page.locator('button').filter({ hasText: /^SUPLAN\s*\d/ }).first().click(); await page.waitForTimeout(300); t = await page.locator('body').innerText();
+  console.log('SUPLAN resumo:', (t.match(/SUPLAN · [^\n]*/) || [''])[0], '| sub-abas:', t.includes('Recebidos') && t.includes('Emitidos'));
+  console.log('SUPLAN colunas:', ['O que fazer?', 'Atribuído / encaminhado à', 'Bloco interno', 'Concluído?'].every(x => t.includes(x)), '| obs abaixo:', t.includes('Prazo interno 15/12'), '| concluído oculto:', !t.includes('Resultado do Prêmio Compliance') && t.includes('1 concluídos ocultos'));
+  await page.getByText('pendentes em outras gerências').click(); await page.waitForTimeout(200); t = await page.locator('body').innerText();
+  console.log('filtro outras gerências:', t.includes('1 de 2 processos'));
+  await page.getByText('pendentes na SUPLAN').click(); await page.waitForTimeout(200); t = await page.locator('body').innerText();
+  console.log('filtro na SUPLAN:', t.includes('0 de 2 processos'));
+  await page.getByText('Voltar ao padrão').click(); await page.waitForTimeout(200);
+  await shot('sei-07-suplan');
+  await page.getByText('Contribuições para a Revista').first().click(); await page.waitForTimeout(300); t = await page.locator('aside').last().innerText();
+  console.log('SUPLAN detalhe:', t.includes('Recebido há 12 dias'), t.includes('O que fazer?'), t.includes('Abrir no SEI'));
+  const [sei] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: /Abrir no SEI/ }).click()]);
+  console.log('Abrir no SEI sem link:', sei.url(), '| aviso:', (await page.locator('body').innerText()).includes('Número copiado — cole na pesquisa rápida do SEI'));
+  await sei.close(); await shot('sei-08-suplan-detalhe');
+  await page.getByRole('button', { name: /Editar/ }).last().click(); await page.waitForTimeout(200);
+  let fx = await page.locator('.hub-sei-form').innerText();
+  console.log('form SUPLAN campos:', ['Lista', 'Interessado/demandante', 'Data de recebimento', 'O que fazer?', 'Atribuído/encaminhado à', 'Data de envio', 'Observação', 'Bloco interno', 'Concluído?', 'Link do processo no SEI'].every(x => fx.includes(x)), '| sem Prioridade:', !fx.includes('Prioridade'));
+  await page.locator('.hub-sei-form select').nth(2).selectOption('Concluído');
+  await page.locator('.hub-sei-form input[placeholder^="https://sei"]').fill('sei.go.gov.br/sei/x?id_procedimento=9');
+  await page.getByRole('button', { name: 'Salvar', exact: true }).click(); await page.waitForTimeout(500);
+  const pt = writes.filter(w => w[0] === 'PATCH').pop();
+  console.log('SUPLAN editou:', pt[1], pt[2].status, pt[2].lista, pt[2].sei_url);
+  // emitidos: mesmo número pode, na mesma lista não
+  await page.getByRole('button', { name: /Emitidos/ }).first().click(); await page.waitForTimeout(200);
+  await page.getByRole('button', { name: /Novo processo/ }).click(); await page.waitForTimeout(200);
+  fx = await page.locator('.hub-sei-form').innerText(); console.log('novo em Emitidos:', (await page.locator('body').innerText()).includes('Novo processo · SUPLAN · Emitidos'), fx.includes('Data de emissão'));
+  await page.locator('.hub-sei-form input').nth(0).fill('202600004093931'); await page.waitForTimeout(150);
+  fx = await page.locator('.hub-sei-form').innerText(); console.log('mesmo número em outra lista:', !fx.includes('já existente') && fx.includes('Também cadastrado na SUPLAN · Recebidos'));
+  await page.locator('.hub-sei-form select').nth(1).selectOption('Recebidos'); await page.waitForTimeout(150);
+  fx = await page.locator('.hub-sei-form').innerText(); console.log('mesma lista barra:', fx.includes('Processo já existente na unidade (SUPLAN · Recebidos).'));
+  await page.locator('.hub-sei-form select').nth(1).selectOption('Emitidos');
+  await page.locator('.hub-sei-form input').nth(1).fill('Ofício emitido teste');
+  await page.getByRole('button', { name: 'Salvar', exact: true }).click(); await page.waitForTimeout(500);
+  const ps = writes.filter(w => w[0] === 'POST' && !Array.isArray(w[2])).pop();
+  console.log('SUPLAN incluiu:', ps[2].unidade, ps[2].lista, ps[2].numero, ps[2].status);
+  // exportação SUPLAN
+  const [dl2] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /^Excel$/ }).click()]);
+  const csv2 = fs.readFileSync(await dl2.path(), 'utf8');
+  console.log('excel SUPLAN:', dl2.suggestedFilename(), '| cabeçalho:', csv2.split('\r\n')[0].slice(1, 120));
+  const [pop2] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: /^PDF$/ }).click()]);
+  await pop2.waitForLoadState(); console.log('pdf SUPLAN:', await pop2.title(), '| colunas:', await pop2.locator('thead th').count(), '| linhas:', await pop2.locator('tbody tr').count()); await pop2.close();
+  // importar SUPLAN: duas abas, "xxx" vira vazio, OK = concluído
+  const wb2 = XLSX.utils.book_new();
+  const cab = ['Processo', 'Assunto', 'Interessado/demandante', 'Data rec.', 'O que fazer?', 'Atribuído / encaminhado à', 'Data envio', 'Observação', 'Bloco interno', 'Concluído?'];
+  XLSX.utils.book_append_sheet(wb2, XLSX.utils.aoa_to_sheet([cab, ['202600004093931', 'Contribuições (atualizado)', 'CONSEPLAN', '20/10/2026', 'SCPMA encaminhou', 'SUPLAN · Vagner', '16/11/2026', 'xxx', 'Diversos 2026', 'OK'],
+    ['202600099111111', 'Novo recebido', 'SES', '01/12/2026', 'Enviar todos os meses', 'SUPLAN · Simone', '', '', '', '']]), 'Recebidos');
+  XLSX.utils.book_append_sheet(wb2, XLSX.utils.aoa_to_sheet([cab.map(c => c === 'Data rec.' ? 'Data em.' : c), ['202600004093931', 'Mesmo número emitido', 'SUPLAN', '02/12/2026', 'xxx', 'SUPLAN · Simone', '', '', 'Portarias', '']]), 'Emitidos');
+  const arq2 = path.join(SHOTS, 'suplan.xlsx'); fs.writeFileSync(arq2, XLSX.write(wb2, { type: 'buffer', bookType: 'xlsx' }));
+  await page.getByRole('button', { name: /Importar planilha/ }).click(); await page.waitForTimeout(200);
+  await page.locator('input[type="file"][accept^=".xlsx"]').setInputFiles(arq2); await page.waitForTimeout(1200); t = await page.locator('body').innerText();
+  console.log('SUPLAN leitura:', (t.match(/\d+ processos lidos[^\n]*/) || [''])[0], '|', (t.match(/Recebidos: \d+[^\n]*/) || [''])[0]);
+  await shot('sei-09-suplan-importar');
+  await page.getByRole('button', { name: /Importar 3 processos/ }).click(); await page.waitForTimeout(800);
+  const up2 = writes.filter(w => w[0] === 'POST' && Array.isArray(w[2])).pop();
+  console.log('SUPLAN upsert:', up2[1], JSON.stringify(up2[2].map(r => [r.lista, r.numero, r.status, r.observacao, r.o_que_fazer, r.prazo_obs])));
+  t = await page.locator('body').innerText(); console.log('SUPLAN após importar:', (t.match(/SUPLAN · [^\n]*/) || [''])[0]);
   // celular
   await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(300); await shot('sei-06-celular');
   console.log('sem rolagem lateral no celular:', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
