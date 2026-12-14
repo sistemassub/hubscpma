@@ -389,6 +389,13 @@ let lastEmail = 'ana.souza@scpma.local';
   console.log('dia útil no painel:', await page.getByText(/º dia útil do mês|Fim de semana|Feriado ·|Ponto facultativo ·/).count() > 0, '| marcação "º útil" nas células:', await page.locator('.hub-cal-du', { hasText: /º útil/ }).count());
   console.log('prazo no painel (Apoio Tático):', await page.getByText('Facilitadores Economia').count() > 0);
   await shot('26-prazos-mes');
+  { const painel = () => page.locator('aside').filter({ hasText: /Prazos nos/ }).last();
+    console.log('lista de prazos (hoje):', await page.getByText('Prazos nos próximos 14 dias').count() > 0);
+    await page.locator('button:has(i.ph-caret-right)').first().click(); await page.waitForTimeout(300);
+    const txt = (await painel().innerText().catch(() => '')).toUpperCase(), tit = (txt.match(/PRAZOS NOS 14 DIAS APÓS \d\d\/\d\d/) || [''])[0];
+    const dias = [...(txt.split('PRAZOS NOS 14 DIAS APÓS')[1] || '').slice(6).matchAll(/(\d\d)\/(\d\d)/g)].map(m => m[1] + '/' + m[2]);
+    console.log('lista acompanha o mês escolhido:', tit, JSON.stringify(dias), '| sem "próximos 14 dias":', !txt.includes('PRAZOS NOS PRÓXIMOS 14 DIAS'));
+    await shot('26b-prazos-mes-seguinte'); await page.getByRole('button', { name: 'Hoje', exact: true }).click(); await page.waitForTimeout(300); }
   await page.getByRole('button', { name: /Agenda/ }).first().click(); await page.waitForTimeout(400);
   console.log('agenda tem recorrentes:', await page.getByText(/Envio do monitoramento (mensal|dos indicadores)/).count(), '| feriados:', await page.getByText(/Proclamação da República|Consciência Negra|Finados|Natal/).count());
   await shot('27-prazos-agenda');

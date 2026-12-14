@@ -1542,10 +1542,10 @@ class Component extends DCLogic {
     const selFer = calAll.filter(e => isFer(e) && e.status !== 'cancelado' && covers(e, s.day)).map(e => ({ name: e.person || e.title, unit: UNITS[e.unit][0], until: (e.kind || 'Férias') + ' até ' + dm(e.end) + (e.end.slice(0, 4) !== s.day.slice(0, 4) ? '/' + e.end.slice(0, 4) : '') }));
     const sd = dt(s.day);
     const selPz = pzOn(this.prazosEntre(s.day, s.day), s.day).map(p => pzItem(p, s.day)), selInfo = diaInfo(s.day);
-    const proxPz = this.prazosEntre(TODAY, addDays(TODAY, 14)).filter(p => p.ini >= TODAY).slice(0, 8).map(p => ({ d: dm(p.ini), wd: WD[dt(p.ini).getDay()], titulo: p.titulo, sub: pzC(p.cat)[0] + (p.quem ? ' · ' + p.quem : ''), color: pzC(p.cat)[1], go: goDay(p.ini) }));
+    const proxPz = this.prazosEntre(addDays(s.day, 1), addDays(s.day, 14)).filter(p => p.ini > s.day).slice(0, 8).map(p => ({ d: dm(p.ini), wd: WD[dt(p.ini).getDay()], titulo: p.titulo, sub: pzC(p.cat)[0] + (p.quem ? ' · ' + p.quem : ''), color: pzC(p.cat)[1], go: goDay(p.ini) }));
     const sel = { n: sd.getDate(), label: s.day === TODAY ? 'Hoje' : WDF[sd.getDay()], sub: 'de ' + MONTHS[sd.getMonth()].toLowerCase() + ' · ' + (selEv.length === 1 ? '1 evento' : selEv.length + ' eventos'), ev: selEv, empty: !selEv.length && !selPz.length, fer: selFer, hasFer: selFer.length > 0,
       status: selInfo.txt, stBg: selInfo.util ? '#1f9d4c33' : '#ffffff1f', stFg: selInfo.util ? '#bdf0cc' : '#c9d8ec',
-      pz: selPz, hasPz: selPz.length > 0, canAddPz: meAdm, addPz: () => this.pzOpen(null, s.day), prox: proxPz, hasProx: proxPz.length > 0 };
+      pz: selPz, hasPz: selPz.length > 0, canAddPz: meAdm, addPz: () => this.pzOpen(null, s.day), prox: proxPz, hasProx: proxPz.length > 0, proxTit: s.day === TODAY ? 'Prazos nos próximos 14 dias' : 'Prazos nos 14 dias após ' + dm(s.day) };
     const shift = k => () => { if (s.calMode === 'semana') { const nx = addDays(s.day, 7 * k), d = dt(nx); this.setState({ day: nx, ym: [d.getFullYear(), d.getMonth()] }); } else { const d = new Date(y, m + k, 1); this.setState({ ym: [d.getFullYear(), d.getMonth()], day: isoOf(d) }); } };
     const monday = addDays(s.day, -((sd.getDay() + 6) % 7)), sunday = addDays(monday, 6), pzWeek = this.prazosEntre(monday, sunday);
     const week = [0,1,2,3,4,5,6].map(i => { const d = addDays(monday, i), t = d === TODAY;

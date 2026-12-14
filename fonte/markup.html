@@ -311,7 +311,7 @@
                   </sc-if>
                   <sc-if value="{{ sel.hasProx }}" hint-placeholder-val="{{ false }}">
                     <div style="display:flex;flex-direction:column;gap:2px;border-top:1px solid #ffffff24;padding-top:14px">
-                      <span style="font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:#c9d8ec;margin-bottom:4px">Prazos nos próximos 14 dias</span>
+                      <span style="font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:#c9d8ec;margin-bottom:4px">{{ sel.proxTit }}</span>
                       <sc-for list="{{ sel.prox }}" as="q" hint-placeholder-count="2">
                         <button sc-camel-on-click="{{ q.go }}" style="border:0;background:transparent;color:#fff;text-align:left;display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;padding:6px 0" style-hover="opacity:.85">
                           <span style="display:flex;flex-direction:column;font-size:14px;font-weight:700;line-height:1.05;color:{{ q.color }}">{{ q.d }}<span style="font-size:10px;font-weight:600;color:#c9d8ec;text-transform:uppercase">{{ q.wd }}</span></span>
