@@ -147,7 +147,7 @@ const writes = [];
   // ===== SUPLAN (Recebidos / Emitidos) =====
   await page.locator('button').filter({ hasText: /^SUPLAN\s*\d/ }).first().click(); await page.waitForTimeout(300); t = await page.locator('body').innerText();
   console.log('SUPLAN resumo:', (t.match(/SUPLAN · [^\n]*/) || [''])[0], '| sub-abas:', t.includes('Recebidos') && t.includes('Emitidos'));
-  console.log('SUPLAN colunas:', ['O que fazer?', 'Atribuído / encaminhado à', 'Bloco interno', 'Concluído?'].every(x => t.includes(x)), '| obs abaixo:', t.includes('Prazo interno 15/12'), '| concluído oculto:', !t.includes('Resultado do Prêmio Compliance') && t.includes('1 concluídos ocultos'));
+  console.log('SUPLAN colunas:', ['O que fazer?', 'Observações', 'Atribuído / encaminhado à', 'Bloco interno', 'Concluído?'].every(x => t.includes(x)), '| obs abaixo:', t.includes('Prazo interno 15/12'), '| concluído oculto:', !t.includes('Resultado do Prêmio Compliance') && t.includes('1 concluídos ocultos'));
   await page.getByText('pendentes em outras gerências').click(); await page.waitForTimeout(200); t = await page.locator('body').innerText();
   console.log('filtro outras gerências:', t.includes('1 de 2 processos'));
   await page.getByText('pendentes na SUPLAN').click(); await page.waitForTimeout(200); t = await page.locator('body').innerText();
@@ -169,6 +169,7 @@ const writes = [];
   await sei.close(); await shot('sei-08-suplan-detalhe');
   await page.getByRole('button', { name: /Editar/ }).last().click(); await page.waitForTimeout(200);
   let fx = await page.locator('.hub-sei-form').innerText();
+  console.log('blocos sugeridos:', JSON.stringify(await page.locator('#hub-sei-bls option').evaluateAll(o => o.map(x => x.value))));
   console.log('form SUPLAN campos:', ['Lista', 'Interessado/demandante', 'Data de recebimento', 'O que fazer?', 'Atribuído/encaminhado à', 'Data de envio', 'Observação', 'Bloco interno', 'Concluído?', 'Link do processo no SEI'].every(x => fx.includes(x)), '| sem Prioridade:', !fx.includes('Prioridade'));
   await page.locator('.hub-sei-form select').nth(2).selectOption('Concluído');
   await page.locator('.hub-sei-form input[placeholder^="https://sei"]').fill('sei.go.gov.br/sei/x?id_procedimento=9');

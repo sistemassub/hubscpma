@@ -62,6 +62,8 @@ const XLSX_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.m
 const SEI_UNIDS = ['SMA', 'GAPPP', 'GEMONIT', 'SUPLAN', 'GEPLAN', 'GPMLP']; // ordem das abas (grupo SMA primeiro)
 const SEI_SUP = ['SUPLAN', 'GEPLAN', 'GPMLP']; // unidades no modelo SUPLAN (Recebidos / Emitidos)
 const seiSupM = u => SEI_SUP.includes(u);
+// Blocos internos sugeridos no cadastro (além dos que já estão em uso na unidade)
+const SEI_BLOCOS = { SUPLAN: ['Oficinas RUMO', 'Solicitações administrativas', 'TCE', 'Cursos, certificações e palestras', 'PROPAG', 'LOA 2026'] };
 const SEI_SS = { 'Pendente': ['#f5c518', '#fdf1c4', '#7a5d00'], 'Concluído': ['#57a832', '#e3f4d9', '#2f6b14'] };
 const SEI_ABAS = { Recebidos: ['Data rec.', 'Data de recebimento', 'Recebido', 'Processos que chegaram à unidade'], Emitidos: ['Data em.', 'Data de emissão', 'Emitido', 'Processos abertos pela unidade'] };
 const SEI_CAMPOS_SUP = [['saida', /envio/], ['entrada', /receb|emiss|^data/], ['o_que_fazer', /fazer/], ['atribuido', /atribu|encaminh/], ['observacao', /observ|^obs/], ['bloco', /bloco/],
@@ -1968,7 +1970,7 @@ class Component extends DCLogic {
         const linhas = () => L.map(r => [r.numero, r.assunto, r.interessado, seiFd(r.entrada, true) || r.prazo_obs, r.o_que_fazer, r.atribuido, seiFd(r.saida, true), r.observacao, r.bloco, pend(r) ? '' : 'OK', r.lista, r.unidade]);
         const chips = [s.seiQ && 'busca “' + s.seiQ.trim() + '”', s.seiAt && 'atribuído: ' + s.seiAt, s.seiBl && 'bloco: ' + s.seiBl, s.seiOnde && (s.seiOnde === 'aqui' ? 'pendentes na ' + un : 'pendentes em outras gerências')].filter(Boolean);
         const filtroTxt = [li, sit ? (sit === 'Pendente' ? 'pendentes' : sit === 'nenhum' ? 'nenhuma situação' : 'concluídos') : 'todas as situações', ...chips].join(' · ');
-        const cols = [['assunto', 'Processo e assunto'], ['entrada', ab[0]], ['o_que_fazer', 'O que fazer?'], ['atribuido', 'Atribuído / encaminhado à'], ['saida', 'Data envio'], ['bloco', 'Bloco interno'], ['status', 'Concluído?']];
+        const cols = [['assunto', 'Processo e assunto'], ['entrada', ab[0]], ['o_que_fazer', 'O que fazer?'], ['observacao', 'Observações'], ['atribuido', 'Atribuído / encaminhado à'], ['saida', 'Data envio'], ['bloco', 'Bloco interno'], ['status', 'Concluído?']];
         const pad = () => this.setState({ seiSit: 'Pendente', seiOnde: '', seiQ: '', seiAt: '', seiBl: '' });
         return { sup: true, sma: false, tabs, loading: !s.seiLoaded,
           summary: un + ' · ' + tot + ' processo' + (tot === 1 ? '' : 's') + ' pendente' + (tot === 1 ? '' : 's') + ' · ' + nP + ' recebido' + (nP === 1 ? '' : 's') + ' e ' + nE + ' emitido' + (nE === 1 ? '' : 's'),
@@ -1984,17 +1986,17 @@ class Component extends DCLogic {
             return { st: st === 'Concluído' ? 'Concluído (OK)' : st, n: String(n), on, c: SEI_SS[st][0], set: e => { const v = e.target.checked, outro = st === 'Pendente' ? 'Concluído' : 'Pendente', outroOn = !sit || sit === outro;
               this.setState({ seiSit: v ? (outroOn ? '' : st) : (outroOn ? outro : 'nenhum'), seiOnde: v ? s.seiOnde : '' }); } }; }),
           at: s.seiAt, setAt: e => this.setState({ seiAt: e.target.value }), ats: uniq('atribuido').map(a => ({ a })), bl: s.seiBl, setBl: e => this.setState({ seiBl: e.target.value }), bls: uniq('bloco').map(a => ({ a })),
-          cols: cols.map(([k, l]) => { const on = s.seiSort === k; return { l, ar: on ? (s.seiDir > 0 ? '▲' : '▼') : '↕', arOp: on ? 1 : 0.35, cls: ['saida', 'bloco'].includes(k) ? 'hub-sei-hm' : '', pick: () => this.setState({ seiSort: k, seiDir: on ? -s.seiDir : (['entrada', 'saida'].includes(k) ? -1 : 1) }) }; }),
+          cols: cols.map(([k, l]) => { const on = s.seiSort === k; return { l, ar: on ? (s.seiDir > 0 ? '▲' : '▼') : '↕', arOp: on ? 1 : 0.35, cls: ['saida', 'bloco', 'observacao'].includes(k) ? 'hub-sei-hm' : '', pick: () => this.setState({ seiSort: k, seiDir: on ? -s.seiDir : (['entrada', 'saida'].includes(k) ? -1 : 1) }) }; }),
           list: L.map(r => { const done = !pend(r), c = SEI_SS[done ? 'Concluído' : 'Pendente'];
             return { numero: r.numero, assunto: r.assunto || '(sem assunto)', interessado: r.interessado, hasInt: !!r.interessado, entrada: seiFd(r.entrada) || r.prazo_obs || '—', saida: seiFd(r.saida) || '—',
-              o: r.o_que_fazer || '—', hasObs: !!r.observacao, obs: r.observacao, atribuido: r.atribuido || '—', bloco: r.bloco || '—', ok: done ? 'OK' : '—', c: c[0], okBg: done ? c[1] : 'transparent', okFg: done ? c[2] : '#b6bfba',
+              o: r.o_que_fazer || '—', hasObs: !!r.observacao, obs: r.observacao, obsCol: r.observacao || '—', atribuido: r.atribuido || '—', bloco: r.bloco || '—', ok: done ? 'OK' : '—', c: c[0], okBg: done ? c[1] : 'transparent', okFg: done ? c[2] : '#b6bfba',
               txt: done ? '#7a867f' : '#122019', fw: done ? '500' : '600', open: () => this.setState({ seiVer: r.id }),
               copy: e => { e && e.stopPropagation && e.stopPropagation(); try { navigator.clipboard.writeText(r.numero).then(() => this.notify('Número copiado: ' + r.numero), () => this.notify('Não foi possível copiar.', true)); } catch (x) { this.notify('Não foi possível copiar.', true); } } }; }),
           empty: !!s.seiLoaded && !L.length, emptyTxt: D.length ? 'Nenhum processo com esses filtros.' : 'Nenhum processo em ' + li + ' da ' + un + ' ainda.' + (pode ? ' Use “Importar planilha” ou “Novo processo”.' : ''),
           info: L.length + ' de ' + D.length + ' processos', chips: chips.map(t => ({ t })), canReset: chips.length > 0 || sit !== 'Pendente', reset: pad,
           hidHint: sit === 'Pendente' && D.length > P.length, hidTxt: (D.length - P.length) + ' concluídos ocultos · mostrar todos', showAll: () => this.setState({ seiSit: '', seiOnde: '' }),
           excel: () => this.exportCsv('processos-sei-' + un.toLowerCase() + '-' + li.toLowerCase() + '-' + todayIso(), head, linhas()),
-          pdf: () => this.exportPdf('Processos SEI — ' + un + ' · ' + li, filtroTxt, [head[0], head[1], head[3], head[4], head[5], head[6], head[8], head[9]], linhas().map(x => [x[0], x[1], x[3], x[4] + (x[7] ? ' (' + x[7] + ')' : ''), x[5], x[6], x[8], x[9]])),
+          pdf: () => this.exportPdf('Processos SEI — ' + un + ' · ' + li, filtroTxt, [head[0], head[1], head[3], head[4], head[7], head[5], head[6], head[8], head[9]], linhas().map(x => [x[0], x[1], x[3], x[4], x[7], x[5], x[6], x[8], x[9]])),
           pode, soVer: !pode, novo: () => this.seiNovo(), importar,
           acs: [], prs: [] };
       }
@@ -2069,7 +2071,7 @@ class Component extends DCLogic {
         title: (f.id ? 'Editar processo · ' : 'Novo processo · ') + f.unidade + (lista ? ' · ' + lista : ''),
         unids: opt([...new Set([...editaveis, f.unidade])], f.unidade), listas: opt(Object.keys(SEI_ABAS), lista), dataLbl: ab[1], oks: [{ v: 'Pendente', n: 'Não', sel: f.status !== 'Concluído' }, { v: 'Concluído', n: 'Sim (OK)', sel: f.status === 'Concluído' }],
         prs: opt(['Alta', 'Média', 'Baixa', ''], f.prioridade || ''), sts: opt(SEI_ORDEM, f.status),
-        acs: [...new Set((s.seiList || []).map(r => r.acompanhamento).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt')).map(a => ({ a })), ats: uniqU('atribuido'), bls: uniqU('bloco'),
+        acs: [...new Set((s.seiList || []).map(r => r.acompanhamento).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt')).map(a => ({ a })), ats: uniqU('atribuido'), bls: [...new Set([...uniqU('bloco').map(x => x.a), ...(SEI_BLOCOS[f.unidade] || [])])].sort((a, b) => a.localeCompare(b, 'pt')).map(a => ({ a })),
         semPrazo: !f.prazo, canDel: !!f.id, delTxt: f.conf ? 'Confirmar exclusão' : 'Excluir', delBg: f.conf ? '#fbe1e1' : 'transparent',
         saveTxt: s.seiBusy ? 'Salvando…' : 'Salvar', save: () => this.seiSalvar(), del: () => this.seiExcluir(), close: () => this.setState({ seiEdit: null }) }; })();
     const seiImpV = (() => { const m = s.seiImp; if (!m) return { open: false, res: {} }; const r = m.res, sup = seiSupM(m.unidade);
