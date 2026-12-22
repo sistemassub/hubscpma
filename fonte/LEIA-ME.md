@@ -54,6 +54,9 @@ A proteção está no banco (RLS), não no código:
   preenche nome, data, órgão (completa a sigla com órgãos já usados) e ementa (resumida por `ementaResumida` a partir do
   Art. 1º, no padrão do portal: "Fica aprovada a … do Plano Plurianual – PPA para o quadriênio …, referente à <órgão>, conforme Anexo desta Portaria."). Teste: `PDFJS_DIR=<pdfjs-dist>/package`
   em ambiente sem internet; o PDF de exemplo é `testes/portaria-exemplo.pdf` (portaria pública).
+  PDF com mais de uma portaria: `portariasDoPdf` separa o texto pelos cabeçalhos "PORTARIA … Nº X, DE …" (lê até 10 páginas).
+  Sem número, usa a primeira e avisa quais encontrou; com o campo opcional "Nº da portaria", usa o trecho daquela portaria
+  (teste com `testes/portarias-duas.pdf`).
 - **Portarias dos colegiados:** aba Colegiados → Portarias. Tabela `colegiado_portarias` (colegiado_id, nome, data, ementa,
   arquivo_caminho) e PDFs no Storage **privado** `colegiados-portarias` (abre por link temporário, só com login); todos os logados
   consultam, só administradores cadastram. Não são publicadas em lugar nenhum.

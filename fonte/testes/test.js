@@ -381,6 +381,18 @@ let lastEmail = 'ana.souza@scpma.local';
   await page.getByRole('button', { name: /Salvar e publicar/ }).click(); await page.waitForTimeout(700);
   console.log('PDF enviado:', JSON.stringify(writes.filter(w => w[0] === 'PORT-UP').map(w => w[1].replace(/\/\d{10,}-/, '/TS-'))), '| gravou:', JSON.stringify(writes.filter(w => w[1] === 'portarias').map(w => [w[0], w[3].nome, w[3].orgao, w[3].publicado, /\/storage\/v1\/object\/public\/portarias\//.test(w[3].arquivo_url)])));
   await shot('28-portarias');
+  // PDF com duas portarias: sem número usa a primeira e avisa; com o número, pega a portaria certa
+  { await page.getByRole('button', { name: /Nova portaria/ }).click(); await page.waitForTimeout(300);
+    const campos = async () => [await page.inputValue('input[placeholder^="Ex.: Portaria Economia"]'), await page.inputValue('input[placeholder^="Ex.: Secretaria de Estado da Saúde"]')];
+    await page.locator('input[type="file"][accept^="application/pdf"]').setInputFiles(path.join(__dirname, 'portarias-duas.pdf'));
+    await page.waitForFunction(() => !document.body.innerText.includes('Lendo o PDF'), null, { timeout: 20000 }).catch(() => {}); await page.waitForTimeout(300);
+    console.log('PDF com 2 portarias (sem número):', JSON.stringify(await campos()), '| avisa:', await page.getByText(/Este PDF tem 2 portarias \(nº 258, nº 259\)/).count() > 0);
+    await page.fill('input[placeholder="ex.: 311"]', '259'); await page.locator('input[placeholder="ex.: 311"]').press('Enter'); await page.waitForTimeout(300);
+    console.log('com o número 259:', JSON.stringify(await campos()), '| msg:', await page.getByText('Preenchido a partir do PDF com a Portaria nº 259').count() > 0);
+    await shot('29b-portaria-por-numero');
+    await page.fill('input[placeholder="ex.: 311"]', '999'); await page.locator('input[placeholder="ex.: 311"]').press('Enter'); await page.waitForTimeout(300);
+    console.log('número que não existe:', await page.getByText('Não encontrei a Portaria nº 999 neste PDF (encontrei: nº 258, nº 259)').count() > 0, '| campos mantidos:', JSON.stringify(await campos()));
+    await page.getByRole('button', { name: 'Cancelar' }).last().click(); await page.waitForTimeout(200); }
   // ===== Prazos e datas no calendário
   await page.locator('aside').first().hover(); await page.getByText('Calendário', { exact: true }).first().click(); await page.mouse.move(900, 400); await page.waitForTimeout(400);
   await page.getByRole('button', { name: /^Mês$/ }).click().catch(() => {}); await page.getByRole('button', { name: 'Hoje', exact: true }).click(); await page.waitForTimeout(300);

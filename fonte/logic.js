@@ -155,6 +155,11 @@ const portariaDoTexto = (txt, orgaosConhecidos, opts) => {
   if (!(opts && opts.resumir === false)) out.ementa = ementaResumida(out.ementa, org) || out.ementa; // resumida, no padrão do portal
   return out;
 };
+// PDF com mais de uma portaria: separa o trecho de cada uma pelo cabeçalho "PORTARIA ... Nº X, DE d DE ..." (em maiúsculas, para não pegar citações no texto)
+const numPortaria = v => String(v || '').replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+const portariasDoPdf = txt => { const t = String(txt || '').replace(/\u00a0/g, ' '), re = /PORTARIA\s+(?:ECONOMIA\s+)?N\s*[º°o.]*\s*(\d[\d.]*)\s*,?\s*DE\s+\d{1,2}/g, hs = []; let m;
+  while ((m = re.exec(t))) { const num = numPortaria(m[1]); if (!hs.length || hs[hs.length - 1].num !== num) hs.push({ num, i: m.index }); }
+  return hs.map((h, k) => ({ num: h.num, txt: t.slice(h.i, k + 1 < hs.length ? hs[k + 1].i : t.length) })); };
 // junta o texto de uma página do pdf.js sem partir palavras (o pdf.js separa letras ligadas como "fi")
 const pdfPaginaTexto = c => { let t = '', fim = null, y = null;
   c.items.forEach(it => { const x = it.transform[4], yy = it.transform[5], h = Math.abs(it.transform[3]) || 10;
@@ -1181,7 +1186,7 @@ class Component extends DCLogic {
       if (error) throw error; this.setState({ portList: data || [], portLoaded: true }); }
     catch (e) { console.warn('[Hub] Erro ao carregar portarias:', errMsg(e)); this.setState({ portLoaded: true }); }
   }
-  portOpen(p) { this._portFile = null;
+  portOpen(p) { this._portFile = null; this._portTxt = null;
     this.setState({ portEdit: p ? { id: p.id, nome: p.nome, data: p.data || '', orgao: p.orgao, ementa: p.ementa, arquivo_url: p.arquivo_url || '', arquivo_caminho: p.arquivo_caminho || '', publicado: p.publicado !== false, fileName: '', conf: false }
       : { nome: '', data: TODAY, orgao: '', ementa: '', arquivo_url: '', arquivo_caminho: '', publicado: true, fileName: '', conf: false } }); }
   async portLer(f) {
@@ -1189,16 +1194,28 @@ class Component extends DCLogic {
     try {
       const lib = await carregarPdfjs();
       const doc = await lib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise; let txt = '';
-      for (let n = 1; n <= Math.min(3, doc.numPages); n++) txt += pdfPaginaTexto(await (await doc.getPage(n)).getTextContent()) + '\n';
-      const r = portariaDoTexto(txt, [...new Set((this.state.portList || []).map(p => p.orgao))]);
-      const achou = ['nome', 'data', 'orgao', 'ementa'].filter(k => r[k]);
-      this.setState(st => { const e = st.portEdit; if (!e) return {}; const n = { ...e, lendo: '' };
-        achou.forEach(k => { if (!e.id || !String(e[k] || '').trim()) n[k] = r[k]; });
-        n.lido = !txt.trim() ? 'Não consegui ler o texto deste PDF (parece ser uma imagem escaneada). Preencha os campos abaixo.'
-          : achou.length === 4 ? 'Preenchido a partir do PDF — confira antes de salvar.'
-          : 'Preenchi o que encontrei no PDF; complete ' + ['nome', 'data', 'orgao', 'ementa'].filter(k => !r[k]).map(k => ({ nome: 'o nome', data: 'a data', orgao: 'o órgão', ementa: 'a ementa' })[k]).join(', ') + '.';
-        return { portEdit: n }; });
-    } catch (x) { console.warn('[Hub] Erro ao ler o PDF:', x); this.setState(st => ({ portEdit: st.portEdit && { ...st.portEdit, lendo: '', lido: 'Não consegui ler o PDF automaticamente. Preencha os campos abaixo.' } })); }
+      for (let n = 1; n <= Math.min(10, doc.numPages); n++) txt += pdfPaginaTexto(await (await doc.getPage(n)).getTextContent()) + '\n';
+      this._portTxt = txt; this.portAplicar(false);
+    } catch (x) { console.warn('[Hub] Erro ao ler o PDF:', x); this._portTxt = null; this.setState(st => ({ portEdit: st.portEdit && { ...st.portEdit, lendo: '', lido: 'Não consegui ler o PDF automaticamente. Preencha os campos abaixo.' } })); }
+  }
+  // preenche os campos com a portaria do PDF; se a pessoa informou o número, usa o trecho daquela portaria (e sobrescreve os campos)
+  portAplicar(porNumero) {
+    const txt = this._portTxt, e0 = this.state.portEdit; if (!e0 || txt == null) return;
+    const ps = portariasDoPdf(txt), num = numPortaria(e0.numBusca), lista = ps.map(p => 'nº ' + p.num).join(', ');
+    let trecho = txt, extra = '';
+    if (num) { const p = ps.find(x => x.num === num);
+      if (!p) return this.setState(st => ({ portEdit: st.portEdit && { ...st.portEdit, lendo: '', lido: 'Não encontrei a Portaria nº ' + num + ' neste PDF' + (ps.length ? ' (encontrei: ' + lista + ')' : '') + '. Confira o número.' } }));
+      trecho = p.txt; }
+    else if (ps.length > 1) { trecho = ps[0].txt; extra = ' Este PDF tem ' + ps.length + ' portarias (' + lista + ') e usei a primeira. Se for outra, informe o número no campo “Nº da portaria”.'; }
+    const r = portariaDoTexto(trecho, [...new Set((this.state.portList || []).map(p => p.orgao))]);
+    const achou = ['nome', 'data', 'orgao', 'ementa'].filter(k => r[k]), forcar = porNumero || !!num;
+    this.setState(st => { const e = st.portEdit; if (!e) return {}; const n = { ...e, lendo: '' };
+      achou.forEach(k => { if (forcar || !e.id || !String(e[k] || '').trim()) n[k] = r[k]; });
+      n.lido = !txt.trim() ? 'Não consegui ler o texto deste PDF (parece ser uma imagem escaneada). Preencha os campos abaixo.'
+        : extra ? extra.trim()
+        : achou.length === 4 ? 'Preenchido a partir do PDF' + (num ? ' com a Portaria nº ' + num : '') + ' — confira antes de salvar.'
+        : 'Preenchi o que encontrei no PDF; complete ' + ['nome', 'data', 'orgao', 'ementa'].filter(k => !r[k]).map(k => ({ nome: 'o nome', data: 'a data', orgao: 'o órgão', ementa: 'a ementa' })[k]).join(', ') + '.';
+      return { portEdit: n }; });
   }
   async portSave() {
     const e = this.state.portEdit; if (!e || this.state.portBusy) return;
@@ -2129,7 +2146,9 @@ class Component extends DCLogic {
           fileTxt: e.fileName ? 'Novo PDF: ' + e.fileName : (e.arquivo_url ? 'PDF atual mantido' : 'Nenhum PDF escolhido'), hasCur: !!e.arquivo_url && !e.fileName, cur: e.arquivo_url,
           pub: !!e.publicado, setPub: ev => { const v = !!ev.target.checked; this.setState(st => ({ portEdit: { ...st.portEdit, publicado: v } })); },
           canDel: !!e.id, delTxt: e.conf ? 'Confirmar exclusão' : 'Excluir', delBg: e.conf ? '#fdecea' : 'transparent', saveTxt: s.portBusy ? 'Salvando…' : (e.publicado ? 'Salvar e publicar' : 'Salvar'),
-          save: () => this.portSave(), del: () => this.portDel(), close: () => { this._portFile = null; this.setState({ portEdit: null }); } }; })(),
+          numBusca: e.numBusca || '', setNum: ev => { const v = ev.target.value; this.setState(st => ({ portEdit: { ...st.portEdit, numBusca: v } })); },
+          buscaNum: () => { if (this._portTxt != null) this.portAplicar(true); },
+          save: () => this.portSave(), del: () => this.portDel(), close: () => { this._portFile = null; this._portTxt = null; this.setState({ portEdit: null }); } }; })(),
       pze: (() => { const e = s.pzEdit; if (!e) return { open: false };
         const setP = k => ev => { const v = ev.target.value; this.setState(st => ({ pzEdit: { ...st.pzEdit, [k]: v, conf: false } })); };
         return { open: true, title: e.id ? 'Editar prazo' : 'Novo prazo', e, set: ['titulo', 'ini', 'fim', 'quem', 'etapa', 'obs'].reduce((o, k) => (o[k] = setP(k), o), {}),
